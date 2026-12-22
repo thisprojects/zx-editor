@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Geist, Geist_Mono, VT323 } from "next/font/google";
 import "./globals.css";
 import { InfoTooltipProvider } from "@/components/InfoTooltip";
@@ -37,6 +38,12 @@ export default function RootLayout({
         <InfoTooltipProvider>
           {children}
         </InfoTooltipProvider>
+        {/* Cloudflare Web Analytics */}
+        <Script
+          type="module"
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "31d70ea878fb4c659fb6ffb3b6c60279"}'
+        />
       </body>
     </html>
   );
