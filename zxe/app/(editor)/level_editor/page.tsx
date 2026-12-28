@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useFitScale } from '@/hooks/useFitScale';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useLevelDrawing } from '@/hooks/useLevelDrawing';
 import { useLevelProject } from '@/hooks/useLevelProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -15,20 +17,17 @@ export default function LevelEditorPage() {
   const [fileName, setFileName] = useState('level');
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'export' | null>(null);
-  const [pixelSize, setPixelSize] = useState(DEFAULT_LEVEL_PIXEL_SIZE);
+  const [dataOnly, setDataOnly] = useState(false);
   const [toolbarOpen, setToolbarOpen] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowLevelInstructions());
-  }, []);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowLevelInstructions);
 
   const drawing = useLevelDrawing();
+  const [pixelSize, setPixelSize] = useFitScale(256, 192, 10, DEFAULT_LEVEL_PIXEL_SIZE);
 
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useLevelProject({
+  const { projectInputRef, tileInputRef, ...project } = useLevelProject({
     tileSize: drawing.tileSize,
     tileLibrary: drawing.tileLibrary,
     screens: drawing.screens,
@@ -48,7 +47,7 @@ export default function LevelEditorPage() {
     if (modalAction === 'save') {
       project.saveProject();
     } else if (modalAction === 'export') {
-      project.exportASM();
+      project.exportASM(dataOnly);
     }
     setShowModal(false);
     setModalAction(null);
@@ -106,14 +105,14 @@ export default function LevelEditorPage() {
 
       {/* Hidden file inputs */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
         className="hidden"
       />
       <input
-        ref={project.tileInputRef}
+        ref={tileInputRef}
         type="file"
         accept=".json"
         onChange={project.loadTile}
@@ -123,7 +122,7 @@ export default function LevelEditorPage() {
       {/* Main Canvas Area */}
       <div
         className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
         <LevelCanvas
@@ -147,6 +146,8 @@ export default function LevelEditorPage() {
       <FileNameModal
         isOpen={showModal}
         action={modalAction}
+        dataOnly={dataOnly}
+        onDataOnlyChange={setDataOnly}
         fileName={fileName}
         onFileNameChange={setFileName}
         onConfirm={handleModalConfirm}

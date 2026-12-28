@@ -44,6 +44,10 @@ export function useMusicProject({
     exportMusicASM({ patterns, instruments, orderList, ticksPerRow, fileName });
   }, [patterns, instruments, orderList, ticksPerRow, fileName]);
 
+  const exportLibrary = useCallback(() => {
+    exportMusicASM({ patterns, instruments, orderList, ticksPerRow, fileName, library: true });
+  }, [patterns, instruments, orderList, ticksPerRow, fileName]);
+
   const loadProject = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -81,6 +85,7 @@ export function useMusicProject({
     projectInputRef,
     saveProject,
     exportAsm,
+    exportLibrary,
     loadProject,
     triggerLoadDialog,
   };

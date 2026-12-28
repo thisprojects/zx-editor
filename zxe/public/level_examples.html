@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Level ASM Example: Showing Exported Level Screens on Z80 Hardware</title>
+<style>
+:root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent2: #533483;
+    --text: #e0e0e0;
+    --text-dim: #a0a0b0;
+    --code-bg: #0d1117;
+    --code-border: #30363d;
+    --link: #58a6ff;
+    --heading: #f0f0f0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+}
+h1, h2, h3 { color: var(--heading); margin-top: 2.5rem; margin-bottom: 1rem; }
+h1 { font-size: 2rem; border-bottom: 3px solid var(--accent); padding-bottom: 0.5rem; }
+h2 { font-size: 1.5rem; border-bottom: 2px solid var(--accent2); padding-bottom: 0.3rem; }
+h3 { font-size: 1.2rem; color: var(--accent); }
+p { margin-bottom: 1rem; }
+ul, ol { margin: 0 0 1rem 1.5rem; }
+li { margin-bottom: 0.3rem; }
+.title-block {
+    text-align: center;
+    padding: 3rem 1rem;
+    margin-bottom: 2rem;
+    background: linear-gradient(135deg, var(--surface), var(--surface2));
+    border-radius: 12px;
+    border: 1px solid var(--accent2);
+}
+.title-block h1 { border: none; font-size: 2.5rem; margin-top: 0; }
+.title-block .subtitle { font-size: 1.2rem; color: var(--text-dim); margin-top: 0.5rem; }
+.title-block .assembler { font-size: 0.9rem; color: var(--accent); font-family: monospace; margin-top: 1rem; }
+pre {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    margin-bottom: 1.2rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre;
+}
+code {
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+    color: #7ee787;
+}
+pre code { color: #c9d1d9; }
+.comment { color: #8b949e; }
+.keyword { color: #ff7b72; }
+.label { color: #d2a8ff; }
+.string { color: #a5d6ff; }
+.number { color: #79c0ff; }
+.directive { color: #ffa657; }
+.bold-text { font-weight: 700; }
+a { color: var(--link); }
+.back-to-top {
+    display: inline-block;
+    margin-top: 0.3rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    text-decoration: none;
+}
+.back-to-top:hover { color: var(--link); }
+section { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--code-border); }
+section:last-child { border-bottom: none; }
+
+/* Layout: sidebar + content */
+.layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+}
+.sidebar {
+    width: 230px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--code-border);
+    border-radius: 8px;
+    padding: 1rem;
+}
+.sidebar-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--heading);
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    padding: 0.4rem 0.2rem;
+    border-bottom: 2px solid var(--accent2);
+}
+.sidebar-toggle:hover { color: var(--link); }
+.sidebar-arrow {
+    display: inline-block;
+    font-size: 0.7rem;
+    color: var(--accent);
+    transition: transform 0.15s ease;
+}
+.sidebar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.2s ease;
+}
+.sidebar-list.open {
+    max-height: 30rem;
+    padding-top: 0.5rem;
+}
+.sidebar-list li { margin: 0; }
+.sidebar-list a {
+    display: block;
+    padding: 0.4rem 0.6rem 0.4rem 1.6rem;
+    border-radius: 4px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+.sidebar-list a:hover {
+    background: var(--surface2);
+    color: var(--link);
+}
+.content {
+    flex: 1;
+    min-width: 0;
+    max-width: 900px;
+}
+@media (max-width: 800px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; position: static; }
+}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <button class="sidebar-toggle" id="examples-toggle" aria-expanded="true" aria-controls="examples-list" onclick="toggleExamplesMenu()">
+        <span class="sidebar-arrow" id="examples-arrow">&#9660;</span>
+        Examples
+      </button>
+      <ul class="sidebar-list open" id="examples-list">
+        <li><a href="/asm_examples.html">UDG</a></li>
+        <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
+        <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
+        <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="content">
+
+    <div class="title-block">
+      <h1>Level ASM Example</h1>
+      <div class="subtitle">Showing Exported Level Screens on Real Z80 Hardware</div>
+      <div class="assembler">by Norbert of Norbsoft</div>
+    </div>
+
+    <section id="introduction">
+      <p>The Level Editor's <strong>Export ASM</strong> button saves a whole level: the tiles, a map for each screen, and routines that draw them. This example includes that file, shows the first screen, and moves to the next one each time you press a key.</p>
+      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load.</p>
+    </section>
+
+    <section id="level-example">
+      <h1>Level: Showing the Screens of a Level</h1>
+      <a href="#" class="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">[Back to top]</a>
+      <h2 id="level-how">How a screen is stored</h2>
+      <p>A screen map is one byte for each tile position, row by row. The byte is the tile's number in your library, or <code>255</code> (<code>$FF</code>) for an empty square. With 16x16 tiles a screen is 16 by 12, so each map is 192 bytes.</p>
+      <h2 id="level-draw">Drawing a screen</h2>
+      <p>Put the screen number in <code>A</code> and call <code>load_screen</code>. It writes straight to screen memory, so it uses no ROM routines and reaches all 24 rows. It changes every main register, so keep your own values somewhere safe:</p>
+<pre><code><span class="label">show_screen</span>:
+        <span class="keyword">ld</span>      (current_screen), a
+        <span class="keyword">call</span>    clear_screen
+        <span class="keyword">ld</span>      a, (current_screen)
+        <span class="keyword">call</span>    load_screen             <span class="comment">; from the exported file</span>
+        <span class="keyword">call</span>    wait_for_key</code></pre>
+      <h2 id="level-clear">Clearing between screens</h2>
+      <p>Empty squares are skipped, not blanked, so whatever was there before would show through. The viewer wipes the screen before each one:</p>
+<pre><code><span class="label">clear_screen</span>:
+        <span class="keyword">ld</span>      hl, $4000
+        <span class="keyword">ld</span>      de, $4001
+        <span class="keyword">ld</span>      bc, 6143
+        <span class="keyword">ld</span>      (hl), 0
+        <span class="keyword">ldir</span>                            <span class="comment">; pixels</span>
+        <span class="keyword">ld</span>      hl, $5800
+        <span class="keyword">ld</span>      de, $5801
+        <span class="keyword">ld</span>      bc, 767
+        <span class="keyword">ld</span>      (hl), $07               <span class="comment">; white ink on black paper</span>
+        <span class="keyword">ldir</span>                            <span class="comment">; colours</span>
+        <span class="keyword">ret</span></code></pre>
+      <h2 id="level-keys">Waiting for a key</h2>
+      <p>Reading port <code>$FE</code> with <code>A</code> set to zero looks at the whole keyboard at once. A pressed key reads as 0, so the bits are flipped before testing. The viewer waits for every key to be released first; without that, one press would race through several screens.</p>
+<pre><code><span class="label">wait_for_key</span>:
+        <span class="keyword">halt</span>
+        <span class="keyword">call</span>    any_key
+        <span class="keyword">jr</span>      nz, wait_for_key
+<span class="label">wait_press</span>:
+        <span class="keyword">halt</span>
+        <span class="keyword">call</span>    any_key
+        <span class="keyword">jr</span>      z, wait_press
+        <span class="keyword">ret</span>
+
+<span class="comment">; NZ if a key is down. Modifies AF.</span>
+<span class="label">any_key</span>:
+        <span class="keyword">xor</span>     a                       <span class="comment">; all eight half rows at once</span>
+        <span class="keyword">in</span>      a, ($FE)
+        <span class="keyword">cpl</span>
+        <span class="keyword">and</span>     $1F
+        <span class="keyword">ret</span></code></pre>
+      <h2 id="level-data">The exported data: cave_level.asm</h2>
+      <p>This is what the editor saved for a two-screen cave with three 16x16 tiles (brick, ladder and gem), exactly as downloaded.</p>
+<pre><code><span class="comment">; ZX Spectrum Level Data</span>
+<span class="comment">; Generated by ZX Spectrum Level Editor</span>
+<span class="comment">;</span>
+<span class="comment">; Level: cave</span>
+<span class="comment">; Tile size: 16×16 pixels (2x2 characters)</span>
+<span class="comment">; Grid: 16x12 tiles per screen</span>
+<span class="comment">; Tile library: 3 tiles</span>
+<span class="comment">; Screens: 2</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Constants</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+TILE_SIZE       equ 16          <span class="comment">; Tile size in pixels</span>
+TILE_CHARS      equ 2           <span class="comment">; Characters per tile dimension</span>
+TOTAL_CHARS     equ 4          <span class="comment">; Characters per tile</span>
+GRID_WIDTH      equ 16          <span class="comment">; Tiles per row</span>
+GRID_HEIGHT     equ 12          <span class="comment">; Tiles per column</span>
+TILE_COUNT      equ 3           <span class="comment">; Number of tiles in library</span>
+SCREEN_COUNT    equ 2           <span class="comment">; Number of screens</span>
+TILE_BYTES      equ 32          <span class="comment">; Pixel bytes per tile</span>
+EMPTY_TILE      equ 255         <span class="comment">; Empty tile marker</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Tile Pixel Data</span>
+<span class="comment">; Each tile: 32 bytes (8 bytes per character)</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">tile_0_data</span>:  <span class="comment">; "brick"</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char (0,0)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char (0,1)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char (1,0)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char (1,1)</span>
+
+<span class="label">tile_1_data</span>:  <span class="comment">; "ladder"</span>
+        <span class="directive">defb</span> $20,$20,$3F,$20,$20,$20,$3F,$20  <span class="comment">; char (0,0)</span>
+        <span class="directive">defb</span> $04,$04,$FC,$04,$04,$04,$FC,$04  <span class="comment">; char (0,1)</span>
+        <span class="directive">defb</span> $20,$20,$3F,$20,$20,$20,$3F,$20  <span class="comment">; char (1,0)</span>
+        <span class="directive">defb</span> $04,$04,$FC,$04,$04,$04,$FC,$04  <span class="comment">; char (1,1)</span>
+
+<span class="label">tile_2_data</span>:  <span class="comment">; "gem"</span>
+        <span class="directive">defb</span> $00,$00,$07,$09,$12,$3F,$24,$12  <span class="comment">; char (0,0)</span>
+        <span class="directive">defb</span> $00,$00,$E0,$10,$08,$FC,$24,$48  <span class="comment">; char (0,1)</span>
+        <span class="directive">defb</span> $09,$05,$03,$01,$00,$00,$00,$00  <span class="comment">; char (1,0)</span>
+        <span class="directive">defb</span> $90,$A0,$C0,$80,$00,$00,$00,$00  <span class="comment">; char (1,1)</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Tile Attribute Data</span>
+<span class="comment">; Each tile: 4 byte(s)</span>
+<span class="comment">; Format: FBPPPIII where F=flash, B=bright, P=paper(0-7), I=ink(0-7)</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">tile_0_attr</span>:  defb $16,$16,$16,$16  <span class="comment">; "brick"</span>
+<span class="label">tile_1_attr</span>:  defb $45,$45,$45,$45  <span class="comment">; "ladder"</span>
+<span class="label">tile_2_attr</span>:  defb $44,$44,$44,$44  <span class="comment">; "gem"</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Tile Lookup Tables</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">tile_data_table</span>:
+        <span class="directive">defw</span> tile_0_data
+        <span class="directive">defw</span> tile_1_data
+        <span class="directive">defw</span> tile_2_data
+
+<span class="label">tile_attr_table</span>:
+        <span class="directive">defw</span> tile_0_attr
+        <span class="directive">defw</span> tile_1_attr
+        <span class="directive">defw</span> tile_2_attr
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Screen Maps</span>
+<span class="comment">; Each screen: 192 bytes (16x12 tile indices)</span>
+<span class="comment">; 255 ($FF) = empty tile</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">screen_0_map</span>:  <span class="comment">; "cave mouth"</span>
+        <span class="directive">defb</span> $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  <span class="comment">; row 0</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 1</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$02,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$02,$FF,$FF,$FF,$00  <span class="comment">; row 2</span>
+        <span class="directive">defb</span> $00,$FF,$00,$00,$00,$00,$FF,$FF,$FF,$FF,$00,$00,$00,$FF,$FF,$00  <span class="comment">; row 3</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 4</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 5</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$02,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 6</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00  <span class="comment">; row 7</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 8</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$02,$FF,$FF,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 9</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$01,$FF,$FF,$02,$FF,$FF,$00  <span class="comment">; row 10</span>
+        <span class="directive">defb</span> $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  <span class="comment">; row 11</span>
+
+<span class="label">screen_1_map</span>:  <span class="comment">; "deep cave"</span>
+        <span class="directive">defb</span> $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  <span class="comment">; row 0</span>
+        <span class="directive">defb</span> $00,$02,$FF,$FF,$FF,$FF,$00,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$02,$00  <span class="comment">; row 1</span>
+        <span class="directive">defb</span> $00,$00,$01,$00,$00,$FF,$00,$FF,$FF,$00,$00,$00,$00,$00,$FF,$00  <span class="comment">; row 2</span>
+        <span class="directive">defb</span> $00,$FF,$01,$FF,$FF,$FF,$00,$FF,$FF,$FF,$FF,$FF,$FF,$00,$FF,$00  <span class="comment">; row 3</span>
+        <span class="directive">defb</span> $00,$FF,$01,$FF,$FF,$FF,$00,$00,$00,$00,$01,$00,$FF,$00,$FF,$00  <span class="comment">; row 4</span>
+        <span class="directive">defb</span> $00,$FF,$01,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$01,$FF,$FF,$00,$FF,$00  <span class="comment">; row 5</span>
+        <span class="directive">defb</span> $00,$FF,$00,$00,$00,$00,$00,$FF,$FF,$FF,$01,$FF,$FF,$00,$FF,$00  <span class="comment">; row 6</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$FF,$FF,$00,$FF,$FF,$02,$01,$FF,$FF,$FF,$FF,$00  <span class="comment">; row 7</span>
+        <span class="directive">defb</span> $00,$00,$00,$00,$01,$FF,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00  <span class="comment">; row 8</span>
+        <span class="directive">defb</span> $00,$FF,$FF,$FF,$01,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$00,$01,$FF,$00  <span class="comment">; row 9</span>
+        <span class="directive">defb</span> $00,$FF,$02,$FF,$01,$FF,$FF,$FF,$FF,$02,$FF,$FF,$00,$01,$02,$00  <span class="comment">; row 10</span>
+        <span class="directive">defb</span> $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00  <span class="comment">; row 11</span>
+
+<span class="comment">; Screen lookup table</span>
+<span class="label">screen_table</span>:
+        <span class="directive">defw</span> screen_0_map
+        <span class="directive">defw</span> screen_1_map
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Helper Routines</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+
+<span class="comment">; Draw a single tile at position (B=row, C=col, A=tile index)</span>
+<span class="comment">; Writes straight to screen memory, so it reaches all 24 rows and needs no</span>
+<span class="comment">; ROM channel to be open.</span>
+<span class="comment">; Modifies: AF, BC, DE, HL</span>
+<span class="label">draw_tile</span>:
+        <span class="keyword">cp</span> EMPTY_TILE
+        <span class="keyword">ret</span> z                   <span class="comment">; Skip empty tiles</span>
+        <span class="keyword">push</span> bc                 <span class="comment">; Save screen position</span>
+        <span class="keyword">ld</span> l,a
+        <span class="keyword">ld</span> h,0
+        <span class="keyword">add</span> hl,hl               <span class="comment">; x2 for word table</span>
+        <span class="keyword">push</span> hl
+        <span class="keyword">ld</span> de,tile_data_table
+        <span class="keyword">add</span> hl,de
+        <span class="keyword">ld</span> e,(hl)
+        <span class="keyword">inc</span> hl
+        <span class="keyword">ld</span> d,(hl)               <span class="comment">; DE = tile pixel data</span>
+        <span class="keyword">pop</span> hl
+        <span class="keyword">push</span> de
+        <span class="keyword">ld</span> de,tile_attr_table
+        <span class="keyword">add</span> hl,de
+        <span class="keyword">ld</span> a,(hl)
+        <span class="keyword">inc</span> hl
+        <span class="keyword">ld</span> h,(hl)
+        <span class="keyword">ld</span> l,a                  <span class="comment">; HL = tile attributes</span>
+        <span class="keyword">pop</span> de
+        <span class="keyword">pop</span> bc
+        <span class="keyword">ld</span> a,TILE_CHARS         <span class="comment">; rows of characters</span>
+<span class="label">_dt_row_loop</span>:
+        <span class="keyword">push</span> af
+        <span class="keyword">ld</span> a,TILE_CHARS         <span class="comment">; characters in this row</span>
+<span class="label">_dt_col_loop</span>:
+        <span class="keyword">push</span> af
+        <span class="keyword">push</span> bc                 <span class="comment">; position</span>
+        <span class="keyword">push</span> hl                 <span class="comment">; attribute pointer</span>
+        <span class="keyword">ld</span> a,b                  <span class="comment">; pixel address of row B, column C</span>
+        <span class="keyword">and</span> $18
+        <span class="keyword">or</span> $40
+        <span class="keyword">ld</span> h,a
+        <span class="keyword">ld</span> a,b
+        <span class="keyword">and</span> 7
+        <span class="keyword">rrca</span>
+        <span class="keyword">rrca</span>
+        <span class="keyword">rrca</span>
+        <span class="keyword">add</span> a,c
+        <span class="keyword">ld</span> l,a
+        <span class="keyword">ld</span> b,8
+<span class="label">_dt_line_loop</span>:
+        <span class="keyword">ld</span> a,(de)
+        <span class="keyword">ld</span> (hl),a
+        <span class="keyword">inc</span> de
+        <span class="keyword">inc</span> h                   <span class="comment">; next pixel line</span>
+        <span class="keyword">djnz</span> _dt_line_loop
+        <span class="keyword">ld</span> a,h                  <span class="comment">; attribute address of the same cell</span>
+        <span class="keyword">sub</span> 8
+        <span class="keyword">rrca</span>
+        <span class="keyword">rrca</span>
+        <span class="keyword">rrca</span>
+        <span class="keyword">and</span> 3
+        <span class="keyword">or</span> $58
+        <span class="keyword">ld</span> b,a
+        <span class="keyword">ld</span> c,l
+        <span class="keyword">pop</span> hl
+        <span class="keyword">ld</span> a,(hl)
+        <span class="keyword">inc</span> hl
+        <span class="keyword">ld</span> (bc),a
+        <span class="keyword">pop</span> bc
+        <span class="keyword">inc</span> c                   <span class="comment">; next column</span>
+        <span class="keyword">pop</span> af
+        <span class="keyword">dec</span> a
+        <span class="keyword">jr</span> nz,_dt_col_loop
+        <span class="keyword">ld</span> a,c
+        <span class="keyword">sub</span> TILE_CHARS
+        <span class="keyword">ld</span> c,a                  <span class="comment">; back to the first column</span>
+        <span class="keyword">inc</span> b                   <span class="comment">; next row</span>
+        <span class="keyword">pop</span> af
+        <span class="keyword">dec</span> a
+        <span class="keyword">jr</span> nz,_dt_row_loop
+        <span class="keyword">ret</span>
+
+<span class="comment">; Draw entire screen (IX = screen map address)</span>
+<span class="comment">; Modifies: All registers</span>
+<span class="label">draw_screen</span>:
+        <span class="keyword">ld</span> c,0                  <span class="comment">; Start column (in characters)</span>
+        <span class="keyword">ld</span> b,0                  <span class="comment">; Start row (in characters)</span>
+        <span class="keyword">ld</span> d,GRID_HEIGHT
+<span class="label">_ds_row</span>:
+        <span class="keyword">push</span> de
+        <span class="keyword">ld</span> e,GRID_WIDTH
+<span class="label">_ds_col</span>:
+        <span class="keyword">push</span> bc
+        <span class="keyword">push</span> de
+        <span class="keyword">ld</span> a,(ix+0)
+        <span class="keyword">inc</span> ix
+        <span class="keyword">call</span> draw_tile
+        <span class="keyword">pop</span> de
+        <span class="keyword">pop</span> bc
+        <span class="keyword">ld</span> a,c
+        <span class="keyword">add</span> a,TILE_CHARS
+        <span class="keyword">ld</span> c,a                  <span class="comment">; Next column</span>
+        <span class="keyword">dec</span> e
+        <span class="keyword">jr</span> nz,_ds_col
+        <span class="keyword">ld</span> c,0                  <span class="comment">; Reset column</span>
+        <span class="keyword">ld</span> a,b
+        <span class="keyword">add</span> a,TILE_CHARS
+        <span class="keyword">ld</span> b,a                  <span class="comment">; Next row</span>
+        <span class="keyword">pop</span> de
+        <span class="keyword">dec</span> d
+        <span class="keyword">jr</span> nz,_ds_row
+        <span class="keyword">ret</span>
+
+<span class="comment">; Load and draw screen N (A = screen index)</span>
+<span class="comment">; Modifies: All registers</span>
+<span class="label">load_screen</span>:
+        <span class="keyword">ld</span> l,a
+        <span class="keyword">ld</span> h,0
+        <span class="keyword">add</span> hl,hl               <span class="comment">; x2 for word table</span>
+        <span class="keyword">ld</span> de,screen_table
+        <span class="keyword">add</span> hl,de
+        <span class="keyword">ld</span> e,(hl)
+        <span class="keyword">inc</span> hl
+        <span class="keyword">ld</span> d,(hl)
+        <span class="keyword">push</span> de
+        <span class="keyword">pop</span> ix                  <span class="comment">; IX = screen map</span>
+        <span class="keyword">jp</span> draw_screen
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Usage Example</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">;</span>
+<span class="comment">;   include "cave_level.asm"</span>
+<span class="comment">;</span>
+<span class="comment">;   ; Load and display screen 0</span>
+<span class="comment">;   xor a                       ; Screen 0</span>
+<span class="comment">;   call load_screen</span>
+<span class="comment">;</span>
+<span class="comment">;   ; Or manually set up and draw a screen</span>
+<span class="comment">;   ld ix,screen_0_map</span>
+<span class="comment">;   call draw_screen</span>
+<span class="comment">;</span>
+<span class="comment">;   ; Draw individual tile at position</span>
+<span class="comment">;   ld b,5                      ; Row (in characters)</span>
+<span class="comment">;   ld c,10                     ; Column (in characters)</span>
+<span class="comment">;   ld a,0                      ; Tile index</span>
+<span class="comment">;   call draw_tile</span></code></pre>
+      <h2 id="level-source">Source: level_viewer.asm</h2>
+<pre><code><span class="comment">; level_viewer.asm</span>
+<span class="comment">;</span>
+<span class="comment">; Shows the screens of a level from the Level Editor. Press any key for the</span>
+<span class="comment">; next one. It draws straight to screen memory, so no ROM routines are used.</span>
+<span class="comment">;</span>
+<span class="comment">; Assemble:  pasmo --tapbas level_viewer.asm level_viewer.tap</span>
+<span class="comment">; Run:       fuse --auto-load level_viewer.tap</span>
+
+        <span class="directive">org</span>     $8000
+        <span class="directive">include</span> <span class="string">"cave_level.asm"</span>        <span class="comment">; rename to match your export</span>
+
+<span class="label">start</span>:
+        <span class="keyword">xor</span>     a                       <span class="comment">; black border</span>
+        <span class="keyword">out</span>     (254), a
+                                        <span class="comment">; A = 0, the first screen</span>
+<span class="label">show_screen</span>:
+        <span class="keyword">ld</span>      (current_screen), a
+        <span class="keyword">call</span>    clear_screen
+        <span class="keyword">ld</span>      a, (current_screen)
+        <span class="keyword">call</span>    load_screen             <span class="comment">; from the exported file</span>
+        <span class="keyword">call</span>    wait_for_key
+
+        <span class="keyword">ld</span>      a, (current_screen)
+        <span class="keyword">inc</span>     a
+        <span class="keyword">cp</span>      SCREEN_COUNT            <span class="comment">; from the exported file</span>
+        <span class="keyword">jr</span>      c, show_screen
+        <span class="keyword">xor</span>     a                       <span class="comment">; back to the first</span>
+        <span class="keyword">jr</span>      show_screen
+
+<span class="comment">; The level routines skip empty tiles, so the last screen has to be wiped.</span>
+<span class="label">clear_screen</span>:
+        <span class="keyword">ld</span>      hl, $4000
+        <span class="keyword">ld</span>      de, $4001
+        <span class="keyword">ld</span>      bc, 6143
+        <span class="keyword">ld</span>      (hl), 0
+        <span class="keyword">ldir</span>                            <span class="comment">; pixels</span>
+        <span class="keyword">ld</span>      hl, $5800
+        <span class="keyword">ld</span>      de, $5801
+        <span class="keyword">ld</span>      bc, 767
+        <span class="keyword">ld</span>      (hl), $07               <span class="comment">; white ink on black paper</span>
+        <span class="keyword">ldir</span>                            <span class="comment">; colours</span>
+        <span class="keyword">ret</span>
+
+<span class="comment">; Waits until no key is down, then until one is pressed.</span>
+<span class="label">wait_for_key</span>:
+        <span class="keyword">halt</span>
+        <span class="keyword">call</span>    any_key
+        <span class="keyword">jr</span>      nz, wait_for_key
+<span class="label">wait_press</span>:
+        <span class="keyword">halt</span>
+        <span class="keyword">call</span>    any_key
+        <span class="keyword">jr</span>      z, wait_press
+        <span class="keyword">ret</span>
+
+<span class="comment">; NZ if a key is down. Modifies AF.</span>
+<span class="label">any_key</span>:
+        <span class="keyword">xor</span>     a                       <span class="comment">; all eight half rows at once</span>
+        <span class="keyword">in</span>      a, ($FE)
+        <span class="keyword">cpl</span>
+        <span class="keyword">and</span>     $1F
+        <span class="keyword">ret</span>
+
+<span class="label">current_screen</span>:
+        <span class="directive">defb</span>    0
+
+        <span class="directive">end</span>     start</code></pre>
+      <h2 id="level-run">Assembling and running</h2>
+      <p>Put your exported file in the same folder as <code>level_viewer.asm</code>, and change the <code>include</code> line to its name (the editor saves it as <code>name_level.asm</code>). Then:</p>
+<pre><code>pasmo --tapbas level_viewer.asm level_viewer.tap &amp;&amp; fuse --tape level_viewer.tap --auto-load</code></pre>
+      <p>You should see the first screen on a black background. Press a key for the second, and again to go back to the first. It runs on a 48K or a 128K.</p>
+      <p>If you exported with <strong>Data only</strong> ticked there are no routines in the file, and its labels start with the file name, so this viewer needs the normal export.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+function toggleExamplesMenu() {
+    var list = document.getElementById('examples-list');
+    var btn = document.getElementById('examples-toggle');
+    var arrow = document.getElementById('examples-arrow');
+    var isOpen = list.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    arrow.innerHTML = isOpen ? '&#9660;' : '&#9658;';
+}
+</script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "31d70ea878fb4c659fb6ffb3b6c60279"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

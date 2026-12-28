@@ -78,7 +78,7 @@ export function MusicInstrumentEditor({ instrument, onSetStep, onUpdate }: Music
       const level = inst.volumeEnvelope[Math.min(envStepRef.current, lastStep)] ?? 0;
       const next = envStepRef.current + 1;
       envStepRef.current = next > lastStep ? Math.min(inst.loopStart, lastStep) : next;
-      chip.setVolume(0, level, inst.useToneEnvelope);
+      chip.setVolume(0, level);
     }, 1000 / 50);
   }, [triggerNote]);
 
@@ -112,15 +112,6 @@ export function MusicInstrumentEditor({ instrument, onSetStep, onUpdate }: Music
           onChange={(e) => onUpdate({ name: e.target.value })}
           className="bg-gray-700 text-white text-sm rounded px-2 py-1 w-40"
         />
-        <label className="flex items-center gap-2 text-xs text-gray-300">
-          <input
-            type="checkbox"
-            checked={instrument.useToneEnvelope}
-            onChange={(e) => onUpdate({ useToneEnvelope: e.target.checked })}
-            className="accent-blue-500"
-          />
-          AY hardware envelope
-        </label>
         <label className="flex items-center gap-2 text-xs text-gray-300">
           <input
             type="checkbox"
@@ -184,7 +175,7 @@ export function MusicInstrumentEditor({ instrument, onSetStep, onUpdate }: Music
 
       <div
         ref={containerRef}
-        className="relative bg-gray-900 rounded border border-gray-700 select-none"
+        className="relative bg-gray-900 rounded border border-gray-700 select-none cursor-pointer"
         style={{ width: instrument.volumeEnvelope.length * STEP_WIDTH, height: BAR_MAX_HEIGHT }}
         onPointerDown={(e) => {
           setDragging(true);

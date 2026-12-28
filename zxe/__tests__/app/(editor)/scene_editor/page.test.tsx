@@ -148,7 +148,7 @@ describe('Scene Editor page', () => {
     it('should have correct margin when toolbar is open', () => {
       render(<SceneEditorPage />);
       const mainArea = document.querySelector('.min-h-screen.transition-all');
-      expect(mainArea).toHaveClass('ml-[220px]');
+      expect(mainArea).toHaveClass('ml-[264px]');
     });
 
     it('should have no margin when toolbar is closed', () => {

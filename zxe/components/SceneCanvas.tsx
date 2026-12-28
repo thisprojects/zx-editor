@@ -184,7 +184,7 @@ export function SceneCanvas({
     } else if (currentTool === 'bucket') {
       onBucketFill(coords.x, coords.y);
     }
-  }, [currentTool, lineStart, panOffset, getPixelCoords, onSetIsDrawing, onSetPixel, onDrawLine, onSetLineStart, onSetLinePreview, onBucketFill, backgroundAdjustMode, backgroundImage, backgroundEnabled, backgroundX, backgroundY]);
+  }, [backgroundAdjustMode, backgroundImage, backgroundEnabled, currentTool, getPixelCoords, backgroundX, backgroundY, panOffset.x, panOffset.y, onStrokeStart, onSetIsDrawing, onSetPixel, lineStart, onSetLineStart, onDrawLine, onSetLinePreview, onBucketFill]);
 
   // Handle mouse move
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -226,7 +226,7 @@ export function SceneCanvas({
   }, [currentTool, isDrawing, isPanning, lineStart, panStart, getPixelCoords, onSetPixel, onSetLinePreview, backgroundAdjustMode, pixelSize, onBackgroundMove]);
 
   // Handle mouse up
-  const handleMouseUp = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseUp = useCallback(() => {
     isDraggingBackground.current = false;
 
     if (isPanning) {
@@ -318,7 +318,7 @@ export function SceneCanvas({
     // Draw grid if enabled - 1 pixel squares
     if (showGrid && pixelSize >= 2) {
       // Pixel grid (every pixel)
-      ctx.strokeStyle = 'rgba(100, 100, 100, 0.3)';
+      ctx.strokeStyle = 'rgba(100, 100, 100, 0.15)';
       ctx.lineWidth = 0.5;
 
       // Vertical lines
@@ -338,8 +338,8 @@ export function SceneCanvas({
       }
 
       // Character cell grid (thicker, more visible) - only at larger zoom
-      if (pixelSize >= 3) {
-        ctx.strokeStyle = 'rgba(128, 0, 128, 0.5)';
+      if (pixelSize >= 2) {
+        ctx.strokeStyle = 'rgba(130, 140, 180, 0.35)';
         ctx.lineWidth = 1;
         for (let x = 0; x <= charsWidth; x++) {
           ctx.beginPath();

@@ -24,8 +24,8 @@ describe('player_sprite_examples.html', () => {
       expect(html).toContain('href="/asm_examples.html"');
     });
 
-    it('links back to the Z80 Assembly Introduction', () => {
-      expect(html).toContain('href="/z80_book.html"');
+    it('does not link to the retired assembly guide', () => {
+      expect(html).not.toContain('z80_book');
     });
 
     it('has the player sprite example section', () => {

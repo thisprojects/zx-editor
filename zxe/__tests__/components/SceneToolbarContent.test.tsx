@@ -151,13 +151,13 @@ describe('SceneToolbarContent', () => {
       expect(props.onBrightChange).toHaveBeenCalledWith(true);
     });
 
-    it('should show yellow background when bright is true', () => {
+    it('should show blue background when bright is true', () => {
       const props = createDefaultProps();
       props.currentBright = true;
       renderWithProvider(<SceneToolbarContent {...props} />);
 
       const toggle = screen.getByTitle('Toggle bright');
-      expect(toggle).toHaveClass('bg-yellow-500');
+      expect(toggle).toHaveClass('bg-blue-500');
     });
 
     it('should show gray background when bright is false', () => {
@@ -499,56 +499,6 @@ describe('SceneToolbarContent', () => {
       fireEvent.change(slider, { target: { value: '200' } });
 
       expect(props.onBackgroundScaleChange).toHaveBeenCalledWith(2);
-    });
-  });
-
-  describe('info tooltips', () => {
-    it('should render info icons for tools', () => {
-      const props = createDefaultProps();
-      renderWithProvider(<SceneToolbarContent {...props} />);
-
-      const infoButtons = screen.getAllByTitle('More info');
-      expect(infoButtons.length).toBeGreaterThanOrEqual(5);
-    });
-
-    it('should show pencil tool info when clicked', () => {
-      const props = createDefaultProps();
-      renderWithProvider(<SceneToolbarContent {...props} />);
-
-      const infoButton = screen.getByRole('button', { name: /info about pencil/i });
-      fireEvent.click(infoButton);
-
-      expect(screen.getByText(/draw individual pixels/i)).toBeInTheDocument();
-    });
-
-    it('should show bright info when clicked', () => {
-      const props = createDefaultProps();
-      renderWithProvider(<SceneToolbarContent {...props} />);
-
-      const infoButton = screen.getByRole('button', { name: /info about bright/i });
-      fireEvent.click(infoButton);
-
-      expect(screen.getByText(/toggle bright mode/i)).toBeInTheDocument();
-    });
-
-    it('should show scale info when clicked', () => {
-      const props = createDefaultProps();
-      renderWithProvider(<SceneToolbarContent {...props} />);
-
-      const infoButton = screen.getByRole('button', { name: /info about scale/i });
-      fireEvent.click(infoButton);
-
-      expect(screen.getByText(/adjust the zoom level/i)).toBeInTheDocument();
-    });
-
-    it('should show trace image info when clicked', () => {
-      const props = createDefaultProps();
-      renderWithProvider(<SceneToolbarContent {...props} />);
-
-      const infoButton = screen.getByRole('button', { name: /info about trace image/i });
-      fireEvent.click(infoButton);
-
-      expect(screen.getByText(/load a reference image/i)).toBeInTheDocument();
     });
   });
 });

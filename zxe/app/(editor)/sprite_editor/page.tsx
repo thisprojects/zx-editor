@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useFitScale } from '@/hooks/useFitScale';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useDrawing } from '@/hooks/useDrawing';
 import { useProject } from '@/hooks/useProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -9,25 +11,25 @@ import { SpriteToolbarContent } from '@/components/SpriteToolbarContent';
 import { Canvas } from '@/components/Canvas';
 import { FileNameModal } from '@/components/FileNameModal';
 import { UDGInstructionsModal, shouldShowUDGInstructions } from '@/components/UDGInstructionsModal';
-import { DEFAULT_PIXEL_SIZE } from '@/constants';
+import { MachineToggle } from '@/components/MachineToggle';
+import { useMachine } from '@/hooks/useMachine';
+import { getDrawnBounds } from '@/utils/drawing';
+import { DEFAULT_PIXEL_SIZE, MAX_UDG_CHARS, UDG_LIMIT } from '@/constants';
 
 export default function SpriteEditorPage() {
   const [fileName, setFileName] = useState('udg');
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'export' | null>(null);
-  const [pixelSize, setPixelSize] = useState(DEFAULT_PIXEL_SIZE);
+  const [dataOnly, setDataOnly] = useState(false);
   const [toolbarOpen, setToolbarOpen] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowUDGInstructions());
-  }, []);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowUDGInstructions);
 
   const drawing = useDrawing();
+  const [pixelSize, setPixelSize] = useFitScale(drawing.charsWidth * 8, drawing.charsHeight * 8, 20, DEFAULT_PIXEL_SIZE);
 
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useProject({
+  const { projectInputRef, ...project } = useProject({
     pixels: drawing.pixels,
     attributes: drawing.attributes,
     charsWidth: drawing.charsWidth,
@@ -36,6 +38,14 @@ export default function SpriteEditorPage() {
     setFileName,
     loadProjectData: drawing.loadProjectData,
   });
+
+  const { machine, setMachine } = useMachine();
+  const bounds = getDrawnBounds(drawing.pixels, drawing.charsWidth, drawing.charsHeight, drawing.attributes);
+  const drawnChars = bounds ? bounds.width * bounds.height : 0;
+  // Over 21 the export itself refuses, so this is only for what fits a 48K and not a 128K.
+  const udgWarning = drawnChars > UDG_LIMIT[machine] && drawnChars <= MAX_UDG_CHARS
+    ? `${drawnChars} characters: a 128K only has ${UDG_LIMIT[machine]} UDGs in 128 mode. The rest print as keywords.`
+    : null;
 
   const openSaveModal = (action: 'save' | 'export') => {
     setModalAction(action);
@@ -46,7 +56,9 @@ export default function SpriteEditorPage() {
     if (modalAction === 'save') {
       project.saveProject();
     } else if (modalAction === 'export') {
-      project.exportASM();
+      if (!udgWarning || window.confirm(`${udgWarning}\n\nExport anyway?`)) {
+        project.exportASM(dataOnly);
+      }
     }
     setShowModal(false);
     setModalAction(null);
@@ -62,10 +74,11 @@ export default function SpriteEditorPage() {
       <EditorToolbar
         isOpen={toolbarOpen}
         onToggle={() => setToolbarOpen(!toolbarOpen)}
-        title="Sprite Editor"
+        title="UDG Editor"
         infoId="sprite-editor-info"
-        infoDescription="Create sprites for the ZX Spectrum. Each 8x8 character cell can have 1 ink and 1 paper colour. Bright mode makes colours more vivid. Maximum canvas size is 21 characters total."
+        infoDescription="Create sprites for the ZX Spectrum. Each 8x8 character cell can have 1 ink and 1 paper colour. Bright mode makes colours more vivid. Maximum canvas size is 21 characters total; a 128K in 128 mode can only use 19 of them."
       >
+        <MachineToggle machine={machine} onChange={setMachine} warning={udgWarning} />
         <SpriteToolbarContent
           currentTool={drawing.currentTool}
           onSelectTool={drawing.selectTool}
@@ -103,7 +116,7 @@ export default function SpriteEditorPage() {
 
       {/* Hidden file input */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
@@ -113,7 +126,7 @@ export default function SpriteEditorPage() {
       {/* Main Canvas Area */}
       <div
         className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
         <Canvas
@@ -153,6 +166,8 @@ export default function SpriteEditorPage() {
       <FileNameModal
         isOpen={showModal}
         action={modalAction}
+        dataOnly={dataOnly}
+        onDataOnlyChange={setDataOnly}
         fileName={fileName}
         onFileNameChange={setFileName}
         onConfirm={handleModalConfirm}

@@ -18,8 +18,6 @@ export function useLevelDrawing({
   initialTileSize = DEFAULT_TILE_SIZE,
 }: UseLevelDrawingProps = {}) {
   const [tileSize, setTileSizeState] = useState<TileSize>(initialTileSize);
-  const [tileLibrary, setTileLibrary] = useState<TileData[]>([]);
-
   const {
     state: screensState,
     setState: setScreensState,
@@ -30,24 +28,33 @@ export function useLevelDrawing({
     canRedo,
     historyIndex,
     clearHistory,
-  } = useHistory<ScreenData[]>([{
+  } = useHistory<{ tiles: TileData[]; screens: ScreenData[] }>({ tiles: [], screens: [{
     name: 'Screen 1',
     map: createEmptyScreenMap(LEVEL_GRID_SIZES[initialTileSize].cols, LEVEL_GRID_SIZES[initialTileSize].rows),
-  }]);
+  }] });
 
-  const screens = screensState;
-  const setScreens = setScreensState;
+  const { tiles: tileLibrary, screens } = screensState;
+  const setScreens = useCallback((value: ScreenData[] | ((prev: ScreenData[]) => ScreenData[])) => {
+    setScreensState((prev) => ({ ...prev, screens: value instanceof Function ? value(prev.screens) : value }));
+  }, [setScreensState]);
+  const setTileLibrary = useCallback((value: TileData[] | ((prev: TileData[]) => TileData[])) => {
+    setScreensState((prev) => ({ ...prev, tiles: value instanceof Function ? value(prev.tiles) : value }));
+  }, [setScreensState]);
 
-  const [currentScreenIndex, setCurrentScreenIndex] = useState(0);
-  const [selectedTileIndex, setSelectedTileIndex] = useState<number | null>(null);
+  const [screenSelection, setCurrentScreenIndex] = useState(0);
+  const [tileSelection, setSelectedTileIndex] = useState<number | null>(null);
+  // Undo can remove what was selected.
+  const currentScreenIndex = Math.min(screenSelection, screens.length - 1);
+  const selectedTileIndex = tileSelection !== null && tileSelection < tileLibrary.length ? tileSelection : null;
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
 
   // Get current screen
-  const currentScreen = screens[currentScreenIndex] || screens[0];
+  const currentScreen = screens[currentScreenIndex];
   const gridSize = LEVEL_GRID_SIZES[tileSize];
 
   // Add a tile to the library
   const addTile = useCallback((tile: TileData) => {
+    pushHistory();
     setTileLibrary((prev) => {
       // Check if tile with same ID already exists
       if (prev.some((t) => t.id === tile.id)) {
@@ -60,10 +67,11 @@ export function useLevelDrawing({
       }
       return [...prev, tile];
     });
-  }, []);
+  }, [pushHistory, setTileLibrary]);
 
   // Remove a tile from the library
   const removeTile = useCallback((tileIndex: number) => {
+    pushHistory();
     setTileLibrary((prev) => {
       const newLibrary = prev.filter((_, idx) => idx !== tileIndex);
       return newLibrary;
@@ -91,7 +99,7 @@ export function useLevelDrawing({
       if (prev > tileIndex) return prev - 1;
       return prev;
     });
-  }, []);
+  }, [pushHistory, setTileLibrary, setScreens]);
 
   // Place a tile on the current screen
   const placeTile = useCallback((col: number, row: number) => {
@@ -110,7 +118,7 @@ export function useLevelDrawing({
       newScreens[currentScreenIndex] = screen;
       return newScreens;
     });
-  }, [selectedTileIndex, currentScreenIndex]);
+  }, [selectedTileIndex, currentScreenIndex, setScreens]);
 
   // Clear a cell on the current screen
   const clearCell = useCallback((col: number, row: number) => {
@@ -127,7 +135,7 @@ export function useLevelDrawing({
       newScreens[currentScreenIndex] = screen;
       return newScreens;
     });
-  }, [currentScreenIndex]);
+  }, [currentScreenIndex, setScreens]);
 
   // Add a new screen
   const addScreen = useCallback(() => {
@@ -136,14 +144,16 @@ export function useLevelDrawing({
       name: `Screen ${screens.length + 1}`,
       map: createEmptyScreenMap(gridSize.cols, gridSize.rows),
     };
+    pushHistory();
     setScreens((prev) => [...prev, newScreen]);
     setCurrentScreenIndex(screens.length);
-  }, [tileSize, screens.length]);
+  }, [tileSize, screens.length, pushHistory, setScreens]);
 
   // Remove a screen
   const removeScreen = useCallback((screenIndex: number) => {
     if (screens.length <= 1) return; // Must have at least one screen
 
+    pushHistory();
     setScreens((prev) => prev.filter((_, idx) => idx !== screenIndex));
     setCurrentScreenIndex((prev) => {
       if (prev >= screenIndex && prev > 0) {
@@ -151,10 +161,11 @@ export function useLevelDrawing({
       }
       return prev;
     });
-  }, [screens.length]);
+  }, [screens.length, pushHistory, setScreens]);
 
   // Rename a screen
   const renameScreen = useCallback((screenIndex: number, newName: string) => {
+    pushHistory();
     setScreens((prev) => {
       const newScreens = [...prev];
       newScreens[screenIndex] = {
@@ -163,7 +174,7 @@ export function useLevelDrawing({
       };
       return newScreens;
     });
-  }, []);
+  }, [pushHistory, setScreens]);
 
   // Change tile size (clears all screens and tile library)
   const setTileSize = useCallback((newSize: TileSize) => {
@@ -177,11 +188,12 @@ export function useLevelDrawing({
     clearHistory();
     setCurrentScreenIndex(0);
     setSelectedTileIndex(null);
-  }, [setScreens, clearHistory]);
+  }, [setScreens, setTileLibrary, clearHistory]);
 
   // Clear current screen
   const clearCurrentScreen = useCallback(() => {
     const gridSize = LEVEL_GRID_SIZES[tileSize];
+    pushHistory();
     setScreens((prev) => {
       const newScreens = [...prev];
       newScreens[currentScreenIndex] = {
@@ -190,7 +202,7 @@ export function useLevelDrawing({
       };
       return newScreens;
     });
-  }, [tileSize, currentScreenIndex]);
+  }, [tileSize, currentScreenIndex, pushHistory, setScreens]);
 
   // Clear all screens
   const clearAllScreens = useCallback(() => {
@@ -217,7 +229,7 @@ export function useLevelDrawing({
     setCurrentScreenIndex(loadedCurrentScreenIndex);
     setSelectedTileIndex(null);
     setHoverCell(null);
-  }, [setScreens, clearHistory]);
+  }, [setScreens, setTileLibrary, clearHistory]);
 
   return {
     // Tile size

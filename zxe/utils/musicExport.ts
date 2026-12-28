@@ -7,11 +7,14 @@ interface MusicExportParams {
   orderList: number[];
   ticksPerRow: number;
   fileName: string;
+  // Data and player only (no ORG, main loop or END), for INCLUDE in a game.
+  library?: boolean;
 }
 
 const NOTE_NONE = 0xff;
 const NOTE_OFF_BYTE = 0xfe;
 const INST_NONE = 0xff;
+const NO_NOISE = 0xff;
 const VOL_USE_ENVELOPE = 0xff;
 const ENVELOPE_LEN = 16; // fixed-length envelopes keep the exported player simple
 
@@ -29,35 +32,455 @@ function fitEnvelope(env: number[], loopStart: number): { steps: number[]; loop:
   return { steps, loop };
 }
 
-// Generates a self-contained, pasmo-assemblable .asm: an AY tone-period table,
-// per-instrument volume envelopes, pattern/order data, and a 50Hz player
-// routine driven by the standard halt-based main loop (see mr_soft_demo.asm).
-// Register conventions mirror utils/ayEmulator.ts: the mixer byte built by the
-// player uses 1=ON internally and is inverted to the chip's active-low wire
-// format only at the point AY register 7 is written.
+// The Z80 player, the same for every tune.
+const PLAYER = `; -----------------------------------------------------------------------------
+; Player State (per-channel tables are indexed 0-2)
+; -----------------------------------------------------------------------------
+cur_order_pos:  defb 0
+cur_row:        defb 0
+cur_tick:       defb 0
+cur_pattern:    defb 0
+noise_period:   defb 0
+mix_bits:       defb 0          ; mixer being built, 1 = on
+mix_borrowed:   defb 0          ; non-zero while an effect is using noise
+ch_active:      defb 0,0,0
+ch_inst:        defb INST_NONE,INST_NONE,INST_NONE
+ch_fixed_vol:   defb VOL_ENVELOPE,VOL_ENVELOPE,VOL_ENVELOPE
+ch_env_step:    defb 0,0,0
+ch_period:      defw 0,0,0
+ch_lent:        defb 0,0,0      ; non-zero = the game owns this channel
+ch_lent_mix:    defb 0,0,0      ; the game's mixer bits: 1 = tone, 2 = noise
+ch_tone_bit:    defb 1,2,4
+
+; -----------------------------------------------------------------------------
+; music_init - call before the first music_tick, or to restart the tune
+; Modifies: AF, BC, DE, HL
+; -----------------------------------------------------------------------------
+music_init:
+        ld      hl,cur_order_pos
+        ld      b,ch_tone_bit-cur_order_pos
+_mt_clear:
+        ld      (hl),0
+        inc     hl
+        djnz    _mt_clear
+        ld      hl,ch_inst
+        ld      b,6                 ; ch_inst and ch_fixed_vol
+_mt_clear_ff:
+        ld      (hl),$FF
+        inc     hl
+        djnz    _mt_clear_ff
+        ld      e,0
+        ld      a,8
+        call    ay_write
+        inc     a
+        call    ay_write
+        inc     a
+        call    ay_write
+        ld      e,$FF               ; everything off
+        ld      a,7
+        call    ay_write
+        ret
+
+; -----------------------------------------------------------------------------
+; ay_write - A = register, E = value. Modifies: nothing
+; -----------------------------------------------------------------------------
+ay_write:
+        push    bc
+        ld      bc,AY_SEL
+        out     (c),a
+        ld      b,AY_DATA/256
+        out     (c),e
+        pop     bc
+        ret
+
+; -----------------------------------------------------------------------------
+; music_tick - call once per 50Hz frame (e.g. after halt in the main loop)
+; Modifies: AF, BC, DE, HL, IX
+; -----------------------------------------------------------------------------
+music_tick:
+        ld      a,(cur_tick)
+        or      a
+        jr      nz,_mt_count
+        call    _mt_play_row
+        ld      a,TICKS_PER_ROW-1   ; this frame is the first of the row
+        jr      _mt_counted
+_mt_count:
+        dec     a
+_mt_counted:
+        ld      (cur_tick),a
+        call    _mt_mixer
+        ld      bc,0
+        call    _mt_volume
+        ld      bc,1
+        call    _mt_volume
+        ld      bc,2
+        jp      _mt_volume
+
+; -----------------------------------------------------------------------------
+; Lending a channel to a sound effect. A = channel (0=A, 1=B, 2=C).
+; While a channel is lent, the player leaves its tone, volume and mixer bits
+; alone, so the game can write them with ay_write. The tune keeps time, and
+; music_return picks it up again. Modifies: AF, BC, DE, HL
+;
+;   music_lend      - borrow channel A (starts with tone on)
+;   music_sfx_mixer - set the borrowed channel's mixer: E = 1 tone, 2 noise,
+;                     3 both, 0 neither
+;   music_return    - give the channel back
+; -----------------------------------------------------------------------------
+music_lend:
+        ld      c,a
+        ld      b,0
+        ld      hl,ch_lent
+        add     hl,bc
+        ld      (hl),1
+        ld      e,1
+        jr      _mt_set_lent_mix
+music_sfx_mixer:
+        ld      c,a
+        ld      b,0
+_mt_set_lent_mix:
+        ld      hl,ch_lent_mix
+        add     hl,bc
+        ld      (hl),e
+        jp      _mt_mixer
+music_return:
+        ld      c,a
+        ld      b,0
+        ld      hl,ch_lent
+        add     hl,bc
+        ld      (hl),b
+        ld      a,c
+        add     a,8
+        ld      e,b
+        call    ay_write            ; silent until the next tick
+        call    _mt_write_period
+        jp      _mt_mixer
+
+; Reads each channel's cell at cur_row, then advances the row and order.
+_mt_play_row:
+        ld      a,(cur_order_pos)
+        ld      l,a
+        ld      h,0
+        ld      de,order_table
+        add     hl,de
+        ld      a,(hl)
+        ld      (cur_pattern),a
+        ld      b,0
+        call    _mt_play_channel
+        ld      b,1
+        call    _mt_play_channel
+        ld      b,2
+        call    _mt_play_channel
+        ld      a,(cur_pattern)
+        ld      l,a
+        ld      h,0
+        ld      de,pattern_rows_table
+        add     hl,de
+        ld      a,(hl)              ; A = row count for this pattern
+        ld      hl,cur_row
+        inc     (hl)
+        cp      (hl)
+        ret     nz
+        ld      (hl),0
+        ld      a,(cur_order_pos)
+        inc     a
+        cp      ORDER_LENGTH
+        jr      nz,_mt_no_wrap
+        xor     a
+_mt_no_wrap:
+        ld      (cur_order_pos),a
+        ret
+
+; B = channel (0-2). Modifies AF, BC, DE, HL, IX.
+_mt_play_channel:
+        push    bc
+        ld      a,b
+        add     a,a
+        ld      l,a
+        ld      h,0
+        ld      de,channel_table_ptrs
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)              ; DE = pattern_chB_table
+        ld      a,(cur_pattern)
+        add     a,a
+        ld      l,a
+        ld      h,0
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)              ; DE = rows for this pattern and channel
+        ld      a,(cur_row)
+        ld      l,a
+        ld      h,0
+        ld      c,l
+        ld      b,h
+        add     hl,hl
+        add     hl,hl
+        add     hl,bc               ; row*5
+        add     hl,de
+        push    hl
+        pop     ix                  ; IX = note,inst,vol,fx,param
+        pop     bc
+        ld      c,b
+        ld      b,0                 ; BC = channel
+        ld      a,(ix+0)
+        cp      NOTE_NONE
+        ret     z
+        cp      NOTE_OFF
+        jr      nz,_mt_new_note
+        ld      hl,ch_active
+        add     hl,bc
+        ld      (hl),0
+        ret
+_mt_new_note:
+        ld      hl,ch_active
+        add     hl,bc
+        ld      (hl),1
+        ld      hl,ch_inst
+        add     hl,bc
+        ld      a,(ix+1)
+        ld      (hl),a
+        ld      hl,ch_fixed_vol
+        add     hl,bc
+        ld      a,(ix+2)
+        ld      (hl),a
+        ld      hl,ch_env_step
+        add     hl,bc
+        ld      (hl),0
+        ld      a,(ix+0)
+        add     a,a
+        ld      e,a
+        ld      d,0
+        ld      hl,period_table
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)              ; DE = tone period
+        ld      hl,ch_period
+        add     hl,bc
+        add     hl,bc
+        ld      (hl),e
+        inc     hl
+        ld      (hl),d
+        call    _mt_noise_of
+        cp      NO_NOISE
+        jr      z,_mt_no_new_noise
+        ld      (noise_period),a    ; the latest drum sets the noise pitch
+_mt_no_new_noise:
+        ld      hl,ch_lent
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        ret     nz
+
+; BC = channel. Writes its stored tone period. Modifies AF, DE, HL.
+_mt_write_period:
+        ld      hl,ch_period
+        add     hl,bc
+        add     hl,bc
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)
+        ld      a,c
+        add     a,a                 ; fine register = channel*2
+        call    ay_write
+        inc     a                   ; coarse register
+        ld      e,d
+        jp      ay_write
+
+; BC = channel. Returns A = its instrument's noise period, or NO_NOISE.
+; Modifies AF, DE, HL.
+_mt_noise_of:
+        ld      hl,ch_inst
+        add     hl,bc
+        ld      a,(hl)
+        cp      INSTRUMENT_COUNT    ; also catches INST_NONE
+        jr      nc,_mt_no_noise
+        ld      e,a
+        ld      d,0
+        ld      hl,instrument_noise_table
+        add     hl,de
+        ld      a,(hl)
+        ret
+_mt_no_noise:
+        ld      a,NO_NOISE
+        ret
+
+; Builds AY register 7 from all three channels. Modifies AF, BC, DE, HL.
+_mt_mixer:
+        xor     a
+        ld      (mix_bits),a
+        ld      (mix_borrowed),a
+        ld      bc,0
+_mt_mix_next:
+        ld      hl,ch_lent
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        jr      z,_mt_mix_tune
+        ld      hl,ch_lent_mix
+        add     hl,bc
+        ld      a,(hl)
+        bit     1,a
+        jr      z,_mt_mix_have
+        ld      hl,mix_borrowed
+        ld      (hl),1
+        jr      _mt_mix_have
+_mt_mix_tune:
+        ld      hl,ch_active
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        jr      z,_mt_mix_have      ; A = 0: silent
+        call    _mt_noise_of
+        cp      NO_NOISE
+        ld      a,1                 ; tone
+        jr      z,_mt_mix_have
+        ld      a,3                 ; tone and noise
+_mt_mix_have:
+        ld      d,a                 ; D = 1 tone, 2 noise
+        ld      hl,ch_tone_bit
+        add     hl,bc
+        ld      e,(hl)
+        ld      hl,mix_bits
+        bit     0,d
+        jr      z,_mt_mix_noise
+        ld      a,(hl)
+        or      e
+        ld      (hl),a
+_mt_mix_noise:
+        bit     1,d
+        jr      z,_mt_mix_done
+        ld      a,e
+        add     a,a
+        add     a,a
+        add     a,a                 ; noise bits are 3 places up
+        or      (hl)
+        ld      (hl),a
+_mt_mix_done:
+        inc     c
+        ld      a,c
+        cp      3
+        jr      nz,_mt_mix_next
+        ld      a,(mix_borrowed)
+        or      a
+        jr      nz,_mt_mix_write    ; an effect owns the noise pitch
+        ld      a,(noise_period)
+        ld      e,a
+        ld      a,6
+        call    ay_write
+_mt_mix_write:
+        ld      a,(mix_bits)
+        cpl                         ; the chip uses 0 = on
+        and     $3F
+        or      $C0
+        ld      e,a
+        ld      a,7
+        jp      ay_write
+
+; BC = channel. Works out this frame's volume, steps the envelope, and writes
+; the volume unless the channel is lent. Modifies AF, DE, HL.
+_mt_volume:
+        ld      hl,ch_active
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        jr      z,_mt_vol_write     ; A = 0
+        ld      hl,ch_inst
+        add     hl,bc
+        ld      a,(hl)
+        cp      INSTRUMENT_COUNT
+        jr      c,_mt_vol_known
+        xor     a
+        jr      _mt_vol_write
+_mt_vol_known:
+        ld      d,a                 ; D = instrument
+        ld      hl,ch_fixed_vol
+        add     hl,bc
+        ld      a,(hl)
+        cp      VOL_ENVELOPE
+        jr      nz,_mt_vol_write
+        ld      a,d
+        add     a,a
+        ld      e,a
+        ld      d,0
+        ld      hl,instrument_env_table
+        add     hl,de
+        ld      e,(hl)
+        inc     hl
+        ld      d,(hl)              ; DE = envelope
+        ld      hl,ch_env_step
+        add     hl,bc
+        ld      a,(hl)
+        push    af                  ; A = current step
+        inc     a
+        cp      ENV_LEN
+        jr      nz,_mt_vol_step
+        push    hl
+        push    de
+        ld      hl,ch_inst
+        add     hl,bc
+        ld      e,(hl)
+        ld      d,0
+        ld      hl,instrument_loop_table
+        add     hl,de
+        ld      a,(hl)
+        pop     de
+        pop     hl
+_mt_vol_step:
+        ld      (hl),a
+        pop     af
+        ld      l,a
+        ld      h,0
+        add     hl,de
+        ld      a,(hl)              ; A = volume for this step
+_mt_vol_write:
+        ld      e,a
+        ld      hl,ch_lent
+        add     hl,bc
+        ld      a,(hl)
+        or      a
+        ret     nz
+        ld      a,c
+        add     a,8
+        jp      ay_write
+`;
+
+// Builds a pasmo-assemblable .asm: an AY tone-period table, per-instrument
+// volume envelopes and noise settings, pattern/order data, and a 50Hz player.
+// With `library` set there is no ORG, main loop or END, so a game can INCLUDE
+// the file. Register conventions mirror utils/ayEmulator.ts: the player builds
+// the mixer byte with 1=ON and inverts it to the chip's active-low format only
+// when it writes AY register 7.
 //
-// v1 scope: note/instrument/volume columns are played; the effect/param
-// columns and per-instrument noise are exported for reference but not
-// interpreted by this reference player.
-export function exportMusicASM({ patterns, instruments, orderList, ticksPerRow, fileName }: MusicExportParams): boolean {
+// The effect/param columns are exported for reference but not played.
+export function buildMusicASM({ patterns, instruments, orderList, ticksPerRow, fileName, library = false }: MusicExportParams): string {
   const lines: string[] = [];
+  const order = orderList.length ? orderList : [0];
 
   lines.push('; ZX Spectrum 128K AY-3-8912 Tracker Music Data');
   lines.push('; Generated by ZX Spectrum Music Editor');
   lines.push(';');
-  lines.push(`; Assemble: pasmo --tapbas ${fileName}.asm ${fileName}.tap`);
-  lines.push(`; Run:      fuse ${fileName}.tap`);
-  lines.push('; (Entry point is called via BASIC: RANDOMIZE USR 32768)');
+  if (library) {
+    lines.push(`; Library export: add  INCLUDE "${fileName}_lib.asm"  to your program, after`);
+    lines.push('; your own code. Call music_init once, then music_tick every frame.');
+  } else {
+    lines.push(`; Assemble: pasmo --tapbas ${fileName}.asm ${fileName}.tap`);
+    lines.push(`; Run:      fuse --machine 128 ${fileName}.tap   (a 48K has no AY chip)`);
+    lines.push('; (The BASIC loader starts it with RANDOMIZE USR 32768)');
+  }
   lines.push(';');
-  lines.push(`; Patterns: ${patterns.length}, Instruments: ${instruments.length}, Order length: ${orderList.length}`);
+  lines.push(`; Patterns: ${patterns.length}, Instruments: ${instruments.length}, Order length: ${order.length}`);
   lines.push(`; Ticks per row: ${ticksPerRow} (50Hz frames)`);
   lines.push(';');
-  lines.push('; NOTE: effect/param columns and per-instrument noise are exported for');
-  lines.push('; reference but not interpreted by this reference player (v1 plays');
-  lines.push('; note/instrument/volume only). Extend music_tick to add them.');
+  lines.push('; NOTE: the effect/param columns are exported for reference but not played.');
   lines.push('');
-  lines.push('        org     $8000');
-  lines.push('');
+  if (!library) {
+    lines.push('        org     $8000');
+    lines.push('');
+  }
 
   lines.push('; -----------------------------------------------------------------------------');
   lines.push('; Constants');
@@ -65,24 +488,28 @@ export function exportMusicASM({ patterns, instruments, orderList, ticksPerRow, 
   lines.push('AY_SEL          equ $FFFD       ; AY register select port (128K)');
   lines.push('AY_DATA         equ $BFFD       ; AY register data port (128K)');
   lines.push(`TICKS_PER_ROW   equ ${ticksPerRow}`);
-  lines.push(`ORDER_LENGTH    equ ${orderList.length}`);
+  lines.push(`ORDER_LENGTH    equ ${order.length}`);
+  lines.push(`INSTRUMENT_COUNT equ ${instruments.length}`);
   lines.push('NOTE_NONE       equ $FF         ; row holds previous note');
   lines.push('NOTE_OFF        equ $FE         ; silence channel');
   lines.push('INST_NONE       equ $FF');
+  lines.push('NO_NOISE        equ $FF');
   lines.push('VOL_ENVELOPE    equ $FF         ; use instrument envelope, not fixed volume');
   lines.push('ENV_LEN         equ 16          ; fixed envelope length');
   lines.push('');
 
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; Entry point');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('start:');
-  lines.push('        call    music_init');
-  lines.push('halt_loop:');
-  lines.push('        halt                    ; wait for 50Hz vsync interrupt');
-  lines.push('        call    music_tick');
-  lines.push('        jr      halt_loop');
-  lines.push('');
+  if (!library) {
+    lines.push('; -----------------------------------------------------------------------------');
+    lines.push('; Entry point');
+    lines.push('; -----------------------------------------------------------------------------');
+    lines.push('start:');
+    lines.push('        call    music_init');
+    lines.push('halt_loop:');
+    lines.push('        halt                    ; wait for 50Hz vsync interrupt');
+    lines.push('        call    music_tick');
+    lines.push('        jr      halt_loop');
+    lines.push('');
+  }
 
   lines.push('; -----------------------------------------------------------------------------');
   lines.push('; AY Tone Period Table (12-bit periods, one word per note)');
@@ -108,6 +535,9 @@ export function exportMusicASM({ patterns, instruments, orderList, ticksPerRow, 
   instruments.forEach((_, i) => lines.push(`        defw instrument_${i}_env`));
   lines.push('instrument_loop_table:');
   instruments.forEach((_, i) => lines.push(`        defb ${fitted[i].loop}`));
+  lines.push('; noise period 0-31 for each instrument, $FF = no noise');
+  lines.push('instrument_noise_table:');
+  instruments.forEach((inst) => lines.push(`        defb ${hex(inst.useNoise ? inst.noisePeriod & 0x1f : NO_NOISE)}`));
   lines.push('');
 
   lines.push('; -----------------------------------------------------------------------------');
@@ -124,7 +554,8 @@ export function exportMusicASM({ patterns, instruments, orderList, ticksPerRow, 
         const cell = pattern.cells[ch][row];
         const note =
           cell.note === NOTE_OFF ? NOTE_OFF_BYTE : cell.note ? noteIndex(cell.note, cell.octave) : NOTE_NONE;
-        const inst = cell.instrument ?? INST_NONE;
+        // A note with no instrument chosen plays the first one, as in the preview.
+        const inst = cell.instrument ?? (cell.note && cell.note !== NOTE_OFF ? 0 : INST_NONE);
         const vol = cell.volume ?? VOL_USE_ENVELOPE;
         const effectCode = { none: 0, arpeggio: 1, slide_up: 2, slide_down: 3 }[cell.effect];
         lines.push(`        defb ${hex(note)},${hex(inst)},${hex(vol)},${hex(effectCode)},${hex(cell.effectParam)}  ; row ${row}`);
@@ -149,309 +580,26 @@ export function exportMusicASM({ patterns, instruments, orderList, ticksPerRow, 
   lines.push('; Order Table (sequence of pattern indices)');
   lines.push('; -----------------------------------------------------------------------------');
   lines.push('order_table:');
-  lines.push(`        defb ${orderList.join(',')}`);
+  lines.push(`        defb ${order.join(',')}`);
   lines.push('');
 
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; Player State');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('cur_order_pos:  defb 0');
-  lines.push('cur_row:        defb 0');
-  lines.push('cur_tick:       defb 0');
-  lines.push('cur_pattern:    defb 0');
-  lines.push('; Per-channel state (indexed 0-2): active flag, instrument, fixed volume');
-  lines.push('; override (VOL_ENVELOPE = none) and current envelope step.');
-  lines.push('ch_active:      defb 0,0,0');
-  lines.push('ch_inst:        defb INST_NONE,INST_NONE,INST_NONE');
-  lines.push('ch_fixed_vol:   defb VOL_ENVELOPE,VOL_ENVELOPE,VOL_ENVELOPE');
-  lines.push('ch_env_step:    defb 0,0,0');
-  lines.push('');
+  lines.push(PLAYER);
 
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; music_init - call once before the main loop starts');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('music_init:');
-  lines.push('        xor     a');
-  lines.push('        ld      (cur_order_pos),a');
-  lines.push('        ld      (cur_row),a');
-  lines.push('        ld      (cur_tick),a');
-  lines.push('        ld      (ch_active),a');
-  lines.push('        ld      (ch_active+1),a');
-  lines.push('        ld      (ch_active+2),a');
-  lines.push('        ret');
-  lines.push('');
+  if (!library) {
+    lines.push('        end     start');
+    lines.push('');
+  }
 
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; ay_write - A = register, E = value. Modifies: AF, BC');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('ay_write:');
-  lines.push('        push    bc');
-  lines.push('        ld      bc,AY_SEL');
-  lines.push('        out     (c),a');
-  lines.push('        ld      a,e');
-  lines.push('        ld      bc,AY_DATA');
-  lines.push('        out     (c),a');
-  lines.push('        pop     bc');
-  lines.push('        ret');
-  lines.push('');
+  return lines.join('\n');
+}
 
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; music_tick - call once per 50Hz frame (e.g. after halt in the main loop)');
-  lines.push('; Modifies: all registers');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('music_tick:');
-  lines.push('        ld      a,(cur_tick)');
-  lines.push('        or      a');
-  lines.push('        jr      nz,_mt_skip_row');
-  lines.push('        ld      a,TICKS_PER_ROW');
-  lines.push('        ld      (cur_tick),a');
-  lines.push('        call    _mt_play_row');
-  lines.push('        jr      _mt_envelopes');
-  lines.push('_mt_skip_row:');
-  lines.push('        dec     a');
-  lines.push('        ld      (cur_tick),a');
-  lines.push('_mt_envelopes:');
-  lines.push('        ld      b,0');
-  lines.push('        call    _mt_apply_channel');
-  lines.push('        ld      b,1');
-  lines.push('        call    _mt_apply_channel');
-  lines.push('        ld      b,2');
-  lines.push('        call    _mt_apply_channel');
-  lines.push('        ret');
-  lines.push('');
-
-  lines.push('; Reads note/instrument/volume for all 3 channels at cur_row, writes tone');
-  lines.push('; periods + mixer, then advances row/order position.');
-  lines.push('_mt_play_row:');
-  lines.push('        ld      a,(cur_order_pos)');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      de,order_table');
-  lines.push('        add     hl,de');
-  lines.push('        ld      a,(hl)');
-  lines.push('        ld      (cur_pattern),a');
-  lines.push('        ld      b,0');
-  lines.push('        call    _mt_play_channel');
-  lines.push('        ld      b,1');
-  lines.push('        call    _mt_play_channel');
-  lines.push('        ld      b,2');
-  lines.push('        call    _mt_play_channel');
-  lines.push('        ; build mixer byte: bits 0-2 = tone enable (1=ON internally),');
-  lines.push("        ; then invert to the chip's active-low wire format.");
-  lines.push('        ld      a,(ch_active)');
-  lines.push('        ld      c,a');
-  lines.push('        ld      a,(ch_active+1)');
-  lines.push('        rlca');
-  lines.push('        or      c');
-  lines.push('        ld      c,a');
-  lines.push('        ld      a,(ch_active+2)');
-  lines.push('        rlca');
-  lines.push('        rlca');
-  lines.push('        or      c');
-  lines.push('        cpl');
-  lines.push('        and     $3F');
-  lines.push('        or      $C0');
-  lines.push('        ld      e,a');
-  lines.push('        ld      a,7');
-  lines.push('        call    ay_write');
-  lines.push('        ; advance row / order position');
-  lines.push('        ld      a,(cur_pattern)');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      de,pattern_rows_table');
-  lines.push('        add     hl,de');
-  lines.push('        ld      a,(hl)              ; A = row count for this pattern');
-  lines.push('        ld      hl,cur_row');
-  lines.push('        inc     (hl)');
-  lines.push('        cp      (hl)');
-  lines.push('        jr      nz,_mt_row_done');
-  lines.push('        ld      (hl),0');
-  lines.push('        ld      a,(cur_order_pos)');
-  lines.push('        inc     a');
-  lines.push('        cp      ORDER_LENGTH');
-  lines.push('        jr      nz,_mt_no_wrap');
-  lines.push('        xor     a');
-  lines.push('_mt_no_wrap:');
-  lines.push('        ld      (cur_order_pos),a');
-  lines.push('_mt_row_done:');
-  lines.push('        ret');
-  lines.push('');
-
-  lines.push('; Reads pattern_<cur_pattern>_ch<B>[cur_row] and updates channel B state.');
-  lines.push('; B = channel (0-2) on entry. Modifies AF, BC, DE, HL, IX.');
-  lines.push('_mt_play_channel:');
-  lines.push('        push    bc                  ; preserve channel number (B) across address calc');
-  lines.push('        ld      a,b');
-  lines.push('        add     a,a                 ; x2 for word table index');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      de,channel_table_ptrs');
-  lines.push('        add     hl,de');
-  lines.push('        ld      e,(hl)');
-  lines.push('        inc     hl');
-  lines.push('        ld      d,(hl)              ; DE = pattern_chB_table address');
-  lines.push('        ld      a,(cur_pattern)');
-  lines.push('        add     a,a');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        add     hl,de');
-  lines.push('        ld      e,(hl)');
-  lines.push('        inc     hl');
-  lines.push('        ld      d,(hl)              ; DE = base of row data for this pattern/channel');
-  lines.push('        ld      a,(cur_row)');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      c,l');
-  lines.push('        ld      b,h                 ; BC = row');
-  lines.push('        add     hl,hl               ; row*2');
-  lines.push('        add     hl,hl               ; row*4');
-  lines.push('        add     hl,bc               ; row*5');
-  lines.push('        add     hl,de               ; HL = row data address');
-  lines.push('        push    hl');
-  lines.push('        pop     ix                  ; IX = row data address (note,inst,vol,fx,param)');
-  lines.push('        pop     bc                  ; B = channel number again');
-  lines.push('        ld      a,(ix+0)');
-  lines.push('        cp      NOTE_NONE');
-  lines.push('        ret     z                   ; no event this row - leave channel state untouched');
-  lines.push('        cp      NOTE_OFF');
-  lines.push('        jr      z,_mt_pc_off');
-  lines.push('        ; --- new note: mark active, store instrument/volume, reset envelope ---');
-  lines.push('        ld      c,b                 ; BC = channel offset');
-  lines.push('        ld      hl,ch_active');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      (hl),1');
-  lines.push('        ld      hl,ch_inst');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(ix+1)');
-  lines.push('        ld      (hl),a');
-  lines.push('        ld      hl,ch_fixed_vol');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(ix+2)');
-  lines.push('        ld      (hl),a');
-  lines.push('        ld      hl,ch_env_step');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      (hl),0');
-  lines.push('        ; --- set tone period ---');
-  lines.push('        ld      a,(ix+0)');
-  lines.push('        add     a,a');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      de,period_table');
-  lines.push('        add     hl,de');
-  lines.push('        ld      e,(hl)');
-  lines.push('        inc     hl');
-  lines.push('        ld      d,(hl)              ; DE = period (E=fine, D=coarse)');
-  lines.push('        ld      a,b');
-  lines.push('        add     a,a                 ; reg = channel*2 (tone fine register)');
-  lines.push('        call    ay_write            ; E already = fine period byte');
-  lines.push('        inc     a');
-  lines.push('        ld      e,d');
-  lines.push('        call    ay_write            ; writes coarse period byte');
-  lines.push('        ret');
-  lines.push('_mt_pc_off:');
-  lines.push('        ld      c,b');
-  lines.push('        ld      hl,ch_active');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      (hl),0');
-  lines.push('        ret');
-  lines.push('');
-
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; _mt_apply_channel - B = channel (0-2). Writes the AY volume register for');
-  lines.push('; this channel, advancing its envelope step if it has no fixed-volume');
-  lines.push('; override. Modifies: AF, BC, DE, HL.');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('_mt_apply_channel:');
-  lines.push('        ld      c,b                 ; BC = channel offset (B=C=channel)');
-  lines.push('        ld      hl,ch_active');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(hl)');
-  lines.push('        or      a');
-  lines.push('        jr      z,_mt_ac_silent');
-  lines.push('        ld      hl,ch_inst');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(hl)');
-  lines.push('        cp      INST_NONE');
-  lines.push('        jr      z,_mt_ac_silent');
-  lines.push('        ld      d,a                 ; D = instrument index');
-  lines.push('        ld      hl,ch_fixed_vol');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(hl)');
-  lines.push('        cp      VOL_ENVELOPE');
-  lines.push('        jr      z,_mt_ac_envelope');
-  lines.push('        ld      e,a');
-  lines.push('        ld      a,b');
-  lines.push('        add     a,8');
-  lines.push('        call    ay_write');
-  lines.push('        ret');
-  lines.push('_mt_ac_envelope:');
-  lines.push('        ld      hl,ch_env_step');
-  lines.push('        add     hl,bc');
-  lines.push('        ld      a,(hl)              ; A = current step');
-  lines.push('        ld      e,a                 ; E = step');
-  lines.push('        ld      a,d                 ; D = instrument index');
-  lines.push('        add     a,a');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        push    de');
-  lines.push('        ld      de,instrument_env_table');
-  lines.push('        add     hl,de');
-  lines.push('        pop     de');
-  lines.push('        ld      a,(hl)');
-  lines.push('        inc     hl');
-  lines.push('        ld      h,(hl)');
-  lines.push('        ld      l,a                 ; HL = envelope base address');
-  lines.push('        push    de                  ; save (D=instrument, E=step)');
-  lines.push('        ld      d,0');
-  lines.push('        add     hl,de               ; HL += step');
-  lines.push('        ld      a,(hl)              ; A = volume level for this step');
-  lines.push('        pop     de                  ; D=instrument, E=step restored');
-  lines.push('        ld      e,a                 ; value to write = level');
-  lines.push('        ld      a,b');
-  lines.push('        add     a,8');
-  lines.push('        call    ay_write');
-  lines.push('        ; advance envelope step, wrapping to the loop point at ENV_LEN');
-  lines.push('        ld      hl,ch_env_step');
-  lines.push('        add     hl,bc');
-  lines.push('        push    hl                  ; save pointer to ch_env_step[channel]');
-  lines.push('        ld      a,(hl)');
-  lines.push('        inc     a');
-  lines.push('        cp      ENV_LEN');
-  lines.push('        jr      nz,_mt_ac_step_ready');
-  lines.push('        ld      a,d                 ; instrument index');
-  lines.push('        ld      l,a');
-  lines.push('        ld      h,0');
-  lines.push('        ld      de,instrument_loop_table');
-  lines.push('        add     hl,de');
-  lines.push('        ld      a,(hl)');
-  lines.push('_mt_ac_step_ready:');
-  lines.push('        pop     hl                  ; HL = ch_env_step[channel] pointer');
-  lines.push('        ld      (hl),a');
-  lines.push('        ret');
-  lines.push('_mt_ac_silent:');
-  lines.push('        ld      a,b');
-  lines.push('        add     a,8');
-  lines.push('        ld      e,0');
-  lines.push('        call    ay_write');
-  lines.push('        ret');
-  lines.push('');
-
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push('; Usage Example');
-  lines.push('; -----------------------------------------------------------------------------');
-  lines.push(`;   include "${fileName}.asm"`);
-  lines.push(';   ; call music_init once, then call music_tick after every halt');
-  lines.push(';   ; in your main loop (50 times/sec) to advance playback.');
-  lines.push('');
-  lines.push('        end     start');
-  lines.push('');
-
-  const content = lines.join('\n');
+export function exportMusicASM(params: MusicExportParams): boolean {
+  const content = buildMusicASM(params);
   const blob = new Blob([content], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${fileName}.asm`;
+  a.download = `${params.fileName}${params.library ? '_lib' : ''}.asm`;
   a.click();
   URL.revokeObjectURL(url);
 

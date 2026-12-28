@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tile ASM Example: Printing an Exported Tile on Z80 Hardware</title>
+<style>
+:root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --accent: #e94560;
+    --accent2: #533483;
+    --text: #e0e0e0;
+    --text-dim: #a0a0b0;
+    --code-bg: #0d1117;
+    --code-border: #30363d;
+    --link: #58a6ff;
+    --heading: #f0f0f0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+}
+h1, h2, h3 { color: var(--heading); margin-top: 2.5rem; margin-bottom: 1rem; }
+h1 { font-size: 2rem; border-bottom: 3px solid var(--accent); padding-bottom: 0.5rem; }
+h2 { font-size: 1.5rem; border-bottom: 2px solid var(--accent2); padding-bottom: 0.3rem; }
+h3 { font-size: 1.2rem; color: var(--accent); }
+p { margin-bottom: 1rem; }
+ul, ol { margin: 0 0 1rem 1.5rem; }
+li { margin-bottom: 0.3rem; }
+.title-block {
+    text-align: center;
+    padding: 3rem 1rem;
+    margin-bottom: 2rem;
+    background: linear-gradient(135deg, var(--surface), var(--surface2));
+    border-radius: 12px;
+    border: 1px solid var(--accent2);
+}
+.title-block h1 { border: none; font-size: 2.5rem; margin-top: 0; }
+.title-block .subtitle { font-size: 1.2rem; color: var(--text-dim); margin-top: 0.5rem; }
+.title-block .assembler { font-size: 0.9rem; color: var(--accent); font-family: monospace; margin-top: 1rem; }
+pre {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    margin-bottom: 1.2rem;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre;
+}
+code {
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+    color: #7ee787;
+}
+pre code { color: #c9d1d9; }
+.comment { color: #8b949e; }
+.keyword { color: #ff7b72; }
+.label { color: #d2a8ff; }
+.string { color: #a5d6ff; }
+.number { color: #79c0ff; }
+.directive { color: #ffa657; }
+.bold-text { font-weight: 700; }
+a { color: var(--link); }
+.back-to-top {
+    display: inline-block;
+    margin-top: 0.3rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    text-decoration: none;
+}
+.back-to-top:hover { color: var(--link); }
+section { margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--code-border); }
+section:last-child { border-bottom: none; }
+
+/* Layout: sidebar + content */
+.layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+}
+.sidebar {
+    width: 230px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 2rem;
+    background: var(--surface);
+    border: 1px solid var(--code-border);
+    border-radius: 8px;
+    padding: 1rem;
+}
+.sidebar-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--heading);
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    padding: 0.4rem 0.2rem;
+    border-bottom: 2px solid var(--accent2);
+}
+.sidebar-toggle:hover { color: var(--link); }
+.sidebar-arrow {
+    display: inline-block;
+    font-size: 0.7rem;
+    color: var(--accent);
+    transition: transform 0.15s ease;
+}
+.sidebar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.2s ease;
+}
+.sidebar-list.open {
+    max-height: 30rem;
+    padding-top: 0.5rem;
+}
+.sidebar-list li { margin: 0; }
+.sidebar-list a {
+    display: block;
+    padding: 0.4rem 0.6rem 0.4rem 1.6rem;
+    border-radius: 4px;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.95rem;
+}
+.sidebar-list a:hover {
+    background: var(--surface2);
+    color: var(--link);
+}
+.content {
+    flex: 1;
+    min-width: 0;
+    max-width: 900px;
+}
+@media (max-width: 800px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; position: static; }
+}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <button class="sidebar-toggle" id="examples-toggle" aria-expanded="true" aria-controls="examples-list" onclick="toggleExamplesMenu()">
+        <span class="sidebar-arrow" id="examples-arrow">&#9660;</span>
+        Examples
+      </button>
+      <ul class="sidebar-list open" id="examples-list">
+        <li><a href="/asm_examples.html">UDG</a></li>
+        <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
+        <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
+        <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="content">
+
+    <div class="title-block">
+      <h1>Tile ASM Example</h1>
+      <div class="subtitle">Printing an Exported Tile on Real Z80 Hardware</div>
+      <div class="assembler">by Norbert of Norbsoft</div>
+    </div>
+
+    <section id="introduction">
+      <p>The Tile Editor's <strong>Export ASM</strong> button saves one tile as pixel bytes, one colour byte for each character, and two routines that put it on the screen: <code>print_tile</code> and <code>set_tile_attrs</code>. This example includes that file and prints a brick tile along the top and bottom of the screen, and once in the middle.</p>
+      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load.</p>
+    </section>
+
+    <section id="tile-example">
+      <h1>Tile: Printing an Exported Tile</h1>
+      <a href="#" class="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">[Back to top]</a>
+      <h2 id="tile-how">How the exported routines work</h2>
+      <p>A tile is printed as user defined graphics (UDGs): a 16x16 tile uses four of them, codes 144 to 147. <code>print_tile</code> points the ROM at the tile's pixel data and prints those characters with <code>rst 16</code>. <code>set_tile_attrs</code> then writes the tile's colours straight into the attribute area. Both take the position in <code>B</code> (row) and <code>C</code> (column), and both keep <code>B</code> and <code>C</code>, so one position does for both calls:</p>
+<pre><code><span class="label">draw</span>:
+        <span class="keyword">call</span>    print_tile              <span class="comment">; pixels</span>
+        <span class="keyword">jp</span>      set_tile_attrs          <span class="comment">; colours</span></code></pre>
+      <h2 id="tile-rules">Two things to do first</h2>
+      <p>Printing goes through the ROM, so the upper screen has to be opened once before the first call. That also limits tiles to rows 0 to 21; the bottom two rows belong to the lower screen.</p>
+<pre><code>        <span class="keyword">call</span>    $0DAF                   <span class="comment">; ROM: clear the screen</span>
+        <span class="keyword">ld</span>      a, 2
+        <span class="keyword">call</span>    $1601                   <span class="comment">; ROM: print to the upper screen</span></code></pre>
+      <h2 id="tile-positions">Working out the positions</h2>
+      <p>The exported file defines <code>TILE_WIDTH</code> and <code>TILE_HEIGHT</code> in characters, so the positions follow from whichever tile you include. The same viewer works for 8x8, 16x16 and 24x24 tiles.</p>
+<pre><code>TILES_ACROSS    equ 32 / TILE_WIDTH
+ROW_END         equ TILES_ACROSS * TILE_WIDTH   <span class="comment">; column after the last tile</span>
+BOTTOM_ROW      equ 22 - TILE_HEIGHT
+MIDDLE_ROW      equ (22 - TILE_HEIGHT) / 2
+MIDDLE_COL      equ (32 - TILE_WIDTH) / 2</code></pre>
+      <h2 id="tile-data">The exported data: wall_tile.asm</h2>
+      <p>This is what the editor saved for the brick tile, exactly as downloaded.</p>
+<pre><code><span class="comment">; ZX Spectrum Tile Data</span>
+<span class="comment">; Generated by ZX Spectrum Tile Editor</span>
+<span class="comment">;</span>
+<span class="comment">; Tile dimensions: 16×16 pixels (2x2 characters)</span>
+<span class="comment">; Total characters: 4</span>
+<span class="comment">; Pixel data size: 32 bytes</span>
+<span class="comment">; Attribute data size: 4 bytes</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Constants</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+TILE_WIDTH      equ 2           <span class="comment">; Width in characters</span>
+TILE_HEIGHT     equ 2           <span class="comment">; Height in characters</span>
+TILE_CHARS      equ 4           <span class="comment">; Total characters</span>
+TILE_BYTES      equ 32          <span class="comment">; Bytes of pixel data</span>
+FIRST_UDG_CHAR  equ 144         <span class="comment">; First UDG character code</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Tile Pixel Data (8 bytes per character, MSB=leftmost pixel)</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">tile_data</span>:
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char 0 (row 0, col 0)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char 1 (row 0, col 1)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char 2 (row 1, col 0)</span>
+        <span class="directive">defb</span> $01,$01,$01,$FF,$10,$10,$10,$FF  <span class="comment">; char 3 (row 1, col 1)</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Tile Attribute Data (1 byte per character)</span>
+<span class="comment">; Format: FBPPPIII where F=flash, B=bright, P=paper(0-7), I=ink(0-7)</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="label">tile_attr_data</span>:
+        <span class="directive">defb</span> $16,$16  <span class="comment">; row 0</span>
+        <span class="directive">defb</span> $16,$16  <span class="comment">; row 1</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Usage Example</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">;</span>
+<span class="comment">; To use this tile in your game:</span>
+<span class="comment">;</span>
+<span class="comment">;   include "wall_tile.asm"</span>
+<span class="comment">;</span>
+<span class="comment">; 1. Set up UDGs at startup:</span>
+<span class="comment">;        ld hl,tile_data</span>
+<span class="comment">;        ld (23675),hl           ; Set UDG system variable</span>
+<span class="comment">;</span>
+<span class="comment">; 2. Open the upper screen once, before any printing:</span>
+<span class="comment">;        ld a,2</span>
+<span class="comment">;        call $1601</span>
+<span class="comment">;</span>
+<span class="comment">; 3. Print tile at screen position (B=row 0-21, C=col):</span>
+<span class="comment">;        ld b,10                 ; Row</span>
+<span class="comment">;        ld c,15                 ; Column</span>
+<span class="comment">;        call print_tile</span>
+<span class="comment">;        call set_tile_attrs</span>
+
+<span class="comment">; -----------------------------------------------------------------------------</span>
+<span class="comment">; Helper Routines</span>
+<span class="comment">; -----------------------------------------------------------------------------</span>
+
+<span class="comment">; Print tile at position (B=row, C=col)</span>
+<span class="comment">; Modifies: AF, DE, HL (B and C are kept)</span>
+<span class="label">print_tile</span>:
+        <span class="keyword">push</span> bc                 <span class="comment">; Keep the position for the caller</span>
+        <span class="keyword">push</span> bc
+        <span class="comment">; Set UDG pointer</span>
+        <span class="keyword">ld</span> hl,tile_data
+        <span class="keyword">ld</span> (23675),hl
+        <span class="keyword">pop</span> bc
+        <span class="keyword">ld</span> d,TILE_HEIGHT
+        <span class="keyword">ld</span> e,FIRST_UDG_CHAR
+<span class="label">_pt_row_loop</span>:
+        <span class="keyword">push</span> bc
+        <span class="keyword">push</span> de
+        <span class="comment">; Position cursor (AT row,col)</span>
+        <span class="keyword">ld</span> a,22
+        <span class="keyword">rst</span> 16
+        <span class="keyword">ld</span> a,b
+        <span class="keyword">rst</span> 16
+        <span class="keyword">ld</span> a,c
+        <span class="keyword">rst</span> 16
+        <span class="comment">; Print row of tile characters</span>
+        <span class="keyword">ld</span> b,TILE_WIDTH
+<span class="label">_pt_col_loop</span>:
+        <span class="keyword">ld</span> a,e
+        <span class="keyword">rst</span> 16
+        <span class="keyword">inc</span> e
+        <span class="keyword">djnz</span> _pt_col_loop
+        <span class="keyword">pop</span> de
+        <span class="keyword">pop</span> bc
+        <span class="comment">; Move to next row</span>
+        <span class="keyword">ld</span> a,e
+        <span class="keyword">add</span> a,TILE_WIDTH
+        <span class="keyword">ld</span> e,a
+        <span class="keyword">inc</span> b
+        <span class="keyword">dec</span> d
+        <span class="keyword">jr</span> nz,_pt_row_loop
+        <span class="keyword">pop</span> bc
+        <span class="keyword">ret</span>
+
+<span class="comment">; Set attributes for tile at position (B=row, C=col)</span>
+<span class="comment">; Modifies: AF, DE, HL, IX (B and C are kept)</span>
+<span class="label">set_tile_attrs</span>:
+        <span class="keyword">push</span> bc                 <span class="comment">; Keep the position for the caller</span>
+        <span class="keyword">ld</span> ix,tile_attr_data
+        <span class="keyword">ld</span> d,TILE_HEIGHT
+<span class="label">_sta_row_loop</span>:
+        <span class="keyword">push</span> bc
+        <span class="keyword">push</span> de
+        <span class="comment">; Calculate attribute address: 22528 + row*32 + col</span>
+        <span class="keyword">ld</span> h,0
+        <span class="keyword">ld</span> l,b
+        <span class="keyword">add</span> hl,hl
+        <span class="keyword">add</span> hl,hl
+        <span class="keyword">add</span> hl,hl
+        <span class="keyword">add</span> hl,hl
+        <span class="keyword">add</span> hl,hl               <span class="comment">; hl = row*32</span>
+        <span class="keyword">ld</span> de,22528
+        <span class="keyword">add</span> hl,de               <span class="comment">; hl = 22528 + row*32</span>
+        <span class="keyword">ld</span> e,c
+        <span class="keyword">ld</span> d,0
+        <span class="keyword">add</span> hl,de               <span class="comment">; hl = 22528 + row*32 + col</span>
+        ex de,hl                <span class="comment">; de = attribute address</span>
+        <span class="keyword">ld</span> b,TILE_WIDTH
+<span class="label">_sta_col_loop</span>:
+        <span class="keyword">ld</span> a,(ix)
+        <span class="keyword">ld</span> (de),a
+        <span class="keyword">inc</span> ix
+        <span class="keyword">inc</span> de
+        <span class="keyword">djnz</span> _sta_col_loop
+        <span class="keyword">pop</span> de
+        <span class="keyword">pop</span> bc
+        <span class="keyword">inc</span> b
+        <span class="keyword">dec</span> d
+        <span class="keyword">jr</span> nz,_sta_row_loop
+        <span class="keyword">pop</span> bc
+        <span class="keyword">ret</span></code></pre>
+      <h2 id="tile-source">Source: tile_viewer.asm</h2>
+<pre><code><span class="comment">; tile_viewer.asm</span>
+<span class="comment">;</span>
+<span class="comment">; Prints a tile from the Tile Editor along the top and bottom of the screen,</span>
+<span class="comment">; and once in the middle, using the routines in the exported file.</span>
+<span class="comment">;</span>
+<span class="comment">; Assemble:  pasmo --tapbas tile_viewer.asm tile_viewer.tap</span>
+<span class="comment">; Run:       fuse --auto-load tile_viewer.tap</span>
+
+        <span class="directive">org</span>     $8000
+        <span class="directive">include</span> <span class="string">"wall_tile.asm"</span>         <span class="comment">; rename to match your export</span>
+
+<span class="comment">; The upper screen is rows 0-21. These work for any tile size.</span>
+TILES_ACROSS    equ 32 / TILE_WIDTH
+ROW_END         equ TILES_ACROSS * TILE_WIDTH   <span class="comment">; column after the last tile</span>
+BOTTOM_ROW      equ 22 - TILE_HEIGHT
+MIDDLE_ROW      equ (22 - TILE_HEIGHT) / 2
+MIDDLE_COL      equ (32 - TILE_WIDTH) / 2
+
+<span class="label">start</span>:
+        <span class="keyword">ld</span>      a, 1                    <span class="comment">; blue border</span>
+        <span class="keyword">out</span>     (254), a
+        <span class="keyword">call</span>    $0DAF                   <span class="comment">; ROM: clear the screen</span>
+        <span class="keyword">ld</span>      a, 2
+        <span class="keyword">call</span>    $1601                   <span class="comment">; ROM: print to the upper screen</span>
+
+        <span class="keyword">ld</span>      c, 0                    <span class="comment">; C = column</span>
+<span class="label">next_tile</span>:
+        <span class="keyword">ld</span>      b, 0                    <span class="comment">; B = row</span>
+        <span class="keyword">call</span>    draw
+        <span class="keyword">ld</span>      b, BOTTOM_ROW
+        <span class="keyword">call</span>    draw
+        <span class="keyword">ld</span>      a, c
+        <span class="keyword">add</span>     a, TILE_WIDTH
+        <span class="keyword">ld</span>      c, a
+        <span class="keyword">cp</span>      ROW_END
+        <span class="keyword">jr</span>      c, next_tile
+
+        <span class="keyword">ld</span>      b, MIDDLE_ROW
+        <span class="keyword">ld</span>      c, MIDDLE_COL
+        <span class="keyword">call</span>    draw
+
+<span class="label">halt_loop</span>:
+        <span class="keyword">halt</span>
+        <span class="keyword">jr</span>      halt_loop
+
+<span class="comment">; Both routines keep B and C, so the position only has to be set once.</span>
+<span class="label">draw</span>:
+        <span class="keyword">call</span>    print_tile              <span class="comment">; pixels</span>
+        <span class="keyword">jp</span>      set_tile_attrs          <span class="comment">; colours</span>
+
+        <span class="directive">end</span>     start</code></pre>
+      <h2 id="tile-run">Assembling and running</h2>
+      <p>Put your exported file in the same folder as <code>tile_viewer.asm</code>, and change the <code>include</code> line to its name (the editor saves it as <code>name_tile.asm</code>). Then:</p>
+<pre><code>pasmo --tapbas tile_viewer.asm tile_viewer.tap &amp;&amp; fuse --tape tile_viewer.tap --auto-load</code></pre>
+      <p>You should see a row of bricks along the top and near the bottom, one brick in the middle, and a blue border. It runs on a 48K or a 128K.</p>
+      <p>If you exported with <strong>Data only</strong> ticked there are no routines in the file, and its labels start with the file name, so this viewer needs the normal export.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+function toggleExamplesMenu() {
+    var list = document.getElementById('examples-list');
+    var btn = document.getElementById('examples-toggle');
+    var arrow = document.getElementById('examples-arrow');
+    var isOpen = list.classList.toggle('open');
+    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    arrow.innerHTML = isOpen ? '&#9660;' : '&#9658;';
+}
+</script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "31d70ea878fb4c659fb6ffb3b6c60279"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

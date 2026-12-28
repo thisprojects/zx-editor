@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useFitScale } from '@/hooks/useFitScale';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useTileDrawing } from '@/hooks/useTileDrawing';
 import { useTileProject } from '@/hooks/useTileProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -15,19 +17,16 @@ export default function TileEditorPage() {
   const [fileName, setFileName] = useState('tile');
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'export' | null>(null);
-  const [pixelSize, setPixelSize] = useState(DEFAULT_TILE_PIXEL_SIZE);
+  const [dataOnly, setDataOnly] = useState(false);
   const [toolbarOpen, setToolbarOpen] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowTileInstructions());
-  }, []);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowTileInstructions);
 
   const drawing = useTileDrawing();
+  const [pixelSize, setPixelSize] = useFitScale(drawing.tileSize, drawing.tileSize, 48, DEFAULT_TILE_PIXEL_SIZE);
 
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useTileProject({
+  const { projectInputRef, ...project } = useTileProject({
     tileSize: drawing.tileSize,
     pixels: drawing.pixels,
     attributes: drawing.attributes,
@@ -45,7 +44,7 @@ export default function TileEditorPage() {
     if (modalAction === 'save') {
       project.saveProject();
     } else if (modalAction === 'export') {
-      project.exportASM();
+      project.exportASM(dataOnly);
     }
     setShowModal(false);
     setModalAction(null);
@@ -68,6 +67,10 @@ export default function TileEditorPage() {
         <TileToolbarContent
           tileSize={drawing.tileSize}
           onTileSizeChange={drawing.setTileSize}
+          hasDrawing={
+            drawing.pixels.some((row) => row.some(Boolean)) ||
+            drawing.attributes.some((row) => row.some((a) => a.ink !== 7 || a.paper !== 0 || !a.bright))
+          }
           currentTool={drawing.currentTool}
           onSelectTool={drawing.selectTool}
           currentInk={drawing.currentInk}
@@ -90,7 +93,7 @@ export default function TileEditorPage() {
 
       {/* Hidden file input */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
@@ -100,7 +103,7 @@ export default function TileEditorPage() {
       {/* Main Canvas Area */}
       <div
         className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
         <TileCanvas
@@ -129,6 +132,8 @@ export default function TileEditorPage() {
       <FileNameModal
         isOpen={showModal}
         action={modalAction}
+        dataOnly={dataOnly}
+        onDataOnlyChange={setDataOnly}
         fileName={fileName}
         onFileNameChange={setFileName}
         onConfirm={handleModalConfirm}

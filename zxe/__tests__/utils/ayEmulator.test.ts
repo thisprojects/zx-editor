@@ -79,14 +79,6 @@ describe('AYEmulator', () => {
     expect(postMessage).toHaveBeenNthCalledWith(2, { type: 'write', reg: AY_REG.TONE_B_COARSE, value: 0x03 });
   });
 
-  it('setVolume packs the envelope flag into bit 4', async () => {
-    const emu = new AYEmulator();
-    await emu.init();
-
-    emu.setVolume(2, 9, true);
-
-    expect(postMessage).toHaveBeenCalledWith({ type: 'write', reg: AY_REG.VOLUME_C, value: 0x19 });
-  });
 
   it('setNoisePeriod masks to 5 bits', async () => {
     const emu = new AYEmulator();
@@ -97,16 +89,6 @@ describe('AYEmulator', () => {
     expect(postMessage).toHaveBeenCalledWith({ type: 'write', reg: AY_REG.NOISE_PERIOD, value: 0x1f });
   });
 
-  it('setEnvelope writes fine/coarse period and shape', async () => {
-    const emu = new AYEmulator();
-    await emu.init();
-
-    emu.setEnvelope(0x1234, 0x0a);
-
-    expect(postMessage).toHaveBeenNthCalledWith(1, { type: 'write', reg: AY_REG.ENV_FINE, value: 0x34 });
-    expect(postMessage).toHaveBeenNthCalledWith(2, { type: 'write', reg: AY_REG.ENV_COARSE, value: 0x12 });
-    expect(postMessage).toHaveBeenNthCalledWith(3, { type: 'write', reg: AY_REG.ENV_SHAPE, value: 0x0a });
-  });
 
   it('silence sets all volumes to 0 and clears the mixer', async () => {
     const emu = new AYEmulator();

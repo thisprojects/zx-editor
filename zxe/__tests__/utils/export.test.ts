@@ -1,9 +1,8 @@
-import { exportASM, encodeSCR, decodeSCR, exportScreenASM, exportTileASM, exportLevelASM, exportSoftwareSpriteASM } from '@/utils/export';
-import { Attribute, DrawBounds, TileData, ScreenData, SoftwareSpriteFrame, SoftwareSpriteExportOptions } from '@/types';
+import { exportASM, encodeSCR, decodeSCR, exportTileASM, exportLevelASM } from '@/utils/export';
+import { Attribute, DrawBounds, TileData, ScreenData } from '@/types';
 
 describe('export utility', () => {
   let mockCreateElement: jest.SpyInstance;
-  let mockAppendChild: jest.SpyInstance;
   let mockClick: jest.Mock;
   let mockAnchor: { href: string; download: string; click: jest.Mock };
 
@@ -317,16 +316,6 @@ describe('export utility', () => {
 
   // ─── helpers used across new describe blocks ───────────────────────────────
 
-  function makeScreenPixels(): boolean[][] {
-    return Array.from({ length: 192 }, () => Array(256).fill(false));
-  }
-
-  function makeScreenAttributes(): Attribute[][] {
-    return Array.from({ length: 24 }, () =>
-      Array.from({ length: 32 }, () => ({ ink: 7, paper: 0, bright: false }))
-    );
-  }
-
   function makeTile(name: string, size: number): TileData {
     const chars = size / 8;
     return {
@@ -343,20 +332,6 @@ describe('export utility', () => {
     return {
       name,
       map: Array.from({ length: rows }, () => Array.from({ length: cols }, () => null)),
-    };
-  }
-
-  function makeSpriteFrame(name: string, width: number, height: number): SoftwareSpriteFrame {
-    const widthChars = width / 8;
-    const heightChars = height / 8;
-    return {
-      id: name,
-      name,
-      pixels: Array.from({ length: height }, () => Array(width).fill(false)),
-      attributes: Array.from({ length: heightChars }, () =>
-        Array.from({ length: widthChars }, () => ({ ink: 7, paper: 0, bright: false }))
-      ),
-      duration: 100,
     };
   }
 
@@ -379,63 +354,6 @@ describe('export utility', () => {
     if (!captured) throw new Error('No blob captured');
     return readBlobAsText(captured as Blob);
   }
-
-  // ─── exportScreenASM ────────────────────────────────────────────────────────
-
-  describe('exportScreenASM', () => {
-    it('returns true', () => {
-      expect(
-        exportScreenASM({ pixels: makeScreenPixels(), attributes: makeScreenAttributes(), fileName: 'test' })
-      ).toBe(true);
-    });
-
-    it('downloads a file named <fileName>_screen.asm', () => {
-      exportScreenASM({ pixels: makeScreenPixels(), attributes: makeScreenAttributes(), fileName: 'myscreen' });
-      expect(mockAnchor.download).toBe('myscreen_screen.asm');
-    });
-
-    it('creates and clicks the download link', () => {
-      exportScreenASM({ pixels: makeScreenPixels(), attributes: makeScreenAttributes(), fileName: 'test' });
-      expect(mockCreateElement).toHaveBeenCalledWith('a');
-      expect(mockClick).toHaveBeenCalled();
-      expect(URL.createObjectURL).toHaveBeenCalled();
-      expect(URL.revokeObjectURL).toHaveBeenCalled();
-    });
-
-    it('output contains expected header and labels', async () => {
-      const text = await captureBlob(() =>
-        exportScreenASM({ pixels: makeScreenPixels(), attributes: makeScreenAttributes(), fileName: 'myscr' })
-      );
-      expect(text).toContain('; ZX Spectrum Full Screen Data');
-      expect(text).toContain('screen_display_data:');
-      expect(text).toContain('screen_attr_data:');
-      expect(text).toContain('load_screen:');
-      expect(text).toContain("include \"myscr.asm\"");
-    });
-
-    it('encodes a set pixel into the display data', async () => {
-      const pixels = makeScreenPixels();
-      pixels[0][0] = true; // top-left pixel → byte 0x80, rest of that row $00
-      const text = await captureBlob(() =>
-        exportScreenASM({ pixels, attributes: makeScreenAttributes(), fileName: 'test' })
-      );
-      // First row of the display data: byte 0 is $80, the remaining 31 bytes are $00
-      expect(text).toContain(
-        '        defb $80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00\n        defb $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00'
-      );
-    });
-
-    it('encodes attribute byte for top-left cell into the attribute data', async () => {
-      const attrs = makeScreenAttributes();
-      attrs[0][0] = { ink: 3, paper: 5, bright: true }; // 0x40 | (5<<3) | 3 = 0x6B
-      const text = await captureBlob(() =>
-        exportScreenASM({ pixels: makeScreenPixels(), attributes: attrs, fileName: 'test' })
-      );
-      expect(text).toContain('        defb $6B,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07  ; row 0');
-    });
-  });
-
-  // ─── exportTileASM ──────────────────────────────────────────────────────────
 
   describe('exportTileASM', () => {
     it('returns true for 8x8 tile (totalChars === 1)', () => {
@@ -671,204 +589,6 @@ describe('export utility', () => {
       // Tile index 5 → $05, tile index 10 → $0A, rest of row stays $FF
       const restOfRow = Array(30).fill('$FF').join(',');
       expect(text).toContain(`        defb $05,$0A,${restOfRow}  ; row 0`);
-    });
-  });
-
-  // ─── exportSoftwareSpriteASM ─────────────────────────────────────────────────
-
-  describe('exportSoftwareSpriteASM', () => {
-    const defaultOptions: SoftwareSpriteExportOptions = {
-      includePreShifts: false,
-      includeMask: false,
-      interleaving: 'sprite-mask',
-      generateLookupTable: false,
-    };
-
-    it('returns true', () => {
-      expect(
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'hero',
-          options: defaultOptions,
-        })
-      ).toBe(true);
-    });
-
-    it('downloads file named <fileName>_sprite.asm', () => {
-      exportSoftwareSpriteASM({
-        spriteWidth: 16,
-        spriteHeight: 16,
-        frames: [makeSpriteFrame('frame0', 16, 16)],
-        fileName: 'hero',
-        options: defaultOptions,
-      });
-      expect(mockAnchor.download).toBe('hero_sprite.asm');
-    });
-
-    // Case 1: no preshifts, no mask, no lookup table
-    it('case 1: no preshifts, no mask — uses draw_sprite routine', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: false, includeMask: false, interleaving: 'sprite-mask', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('draw_sprite:');
-      expect(text).not.toContain('draw_sprite_masked:');
-      expect(text).not.toContain('SHIFTED_WIDTH_BYTES');
-      expect(text).toContain('SPRITE_WIDTH_BYTES  equ 2');
-      expect(text).toContain('frame_0:');
-      expect(text).toContain('frame_0_attr:');
-      expect(text).not.toContain('frame_table:');
-    });
-
-    // Case 2: preshifts, no mask, no lookup table
-    it('case 2: with preshifts, no mask — generates 8 shift variants', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: true, includeMask: false, interleaving: 'sprite-mask', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('SHIFTED_WIDTH_BYTES equ 3');
-      expect(text).toContain('PRESHIFT_COUNT      equ 8');
-      expect(text).toContain('frame_0_shift_0:');
-      expect(text).toContain('frame_0_shift_7:');
-      expect(text).toContain('draw_sprite:');
-      expect(text).toContain('ld c,SHIFTED_WIDTH_BYTES');
-      expect(text).not.toContain('draw_sprite_masked:');
-    });
-
-    // Case 3: no preshifts, mask with sprite-mask interleaving
-    it('case 3: mask with sprite-mask interleaving — interleaved rows', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: false, includeMask: true, interleaving: 'sprite-mask', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('draw_sprite_masked:');
-      // each row has both sprite and mask bytes on same defb line
-      expect(text).toContain('; row 0');
-      // sprite-mask interleaving: mask referenced at SPRITE_WIDTH_BYTES offset
-      expect(text).toContain('(ix+SPRITE_WIDTH_BYTES) ; Get mask byte');
-      expect(text).not.toContain('frame_0_mask:');
-    });
-
-    // Case 4: no preshifts, mask with separate-blocks interleaving
-    it('case 4: mask with separate-blocks — separate mask label', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: false, includeMask: true, interleaving: 'separate-blocks', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('draw_sprite_masked:');
-      expect(text).toContain('frame_0_mask:');
-      expect(text).toContain('; Mask would be at separate address');
-    });
-
-    // Case 5: preshifts + mask + sprite-mask interleaving
-    it('case 5: preshifts + mask + sprite-mask interleaving', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: true, includeMask: true, interleaving: 'sprite-mask', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('SHIFTED_WIDTH_BYTES equ 3');
-      expect(text).toContain('frame_0_shift_0:');
-      expect(text).toContain('draw_sprite_masked:');
-      // sprite-mask interleaving with preshifts: skip mask uses SHIFTED_WIDTH_BYTES
-      expect(text).toContain('ld de,SHIFTED_WIDTH_BYTES');
-      expect(text).toContain('(ix+SHIFTED_WIDTH_BYTES) ; Get mask byte');
-    });
-
-    // Case 6: preshifts + mask + separate-blocks interleaving
-    it('case 6: preshifts + mask + separate-blocks — shift mask labels', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: true, includeMask: true, interleaving: 'separate-blocks', generateLookupTable: false },
-        })
-      );
-      expect(text).toContain('frame_0_shift_0_mask:');
-      expect(text).toContain('frame_0_shift_7_mask:');
-      expect(text).toContain('draw_sprite_masked:');
-      // separate-blocks: mask at separate address comment
-      expect(text).toContain('; Mask would be at separate address');
-    });
-
-    // Case 7: generateLookupTable + multiple frames + preshifts
-    it('case 7: generateLookupTable + multiple frames — frame_table emitted', async () => {
-      const frames = [
-        makeSpriteFrame('walk1', 16, 16),
-        makeSpriteFrame('walk2', 16, 16),
-        makeSpriteFrame('walk3', 16, 16),
-      ];
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames,
-          fileName: 'hero',
-          options: { includePreShifts: true, includeMask: false, interleaving: 'sprite-mask', generateLookupTable: true },
-        })
-      );
-      expect(text).toContain('frame_table:');
-      expect(text).toContain('defw frame_0  ; "walk1"');
-      expect(text).toContain('defw frame_1  ; "walk2"');
-      expect(text).toContain('defw frame_2  ; "walk3"');
-      expect(text).toContain('FRAME_COUNT         equ 3');
-      expect(text).toContain('frame_0_shift_0:');
-      expect(text).toContain('frame_2_shift_7:');
-    });
-
-    it('generateLookupTable with single frame — no frame_table', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'test',
-          options: { includePreShifts: false, includeMask: false, interleaving: 'sprite-mask', generateLookupTable: true },
-        })
-      );
-      // generateLookupTable only emits when frames.length > 1
-      expect(text).not.toContain('frame_table:');
-    });
-
-    it('usage example refers to correct include filename', async () => {
-      const text = await captureBlob(() =>
-        exportSoftwareSpriteASM({
-          spriteWidth: 16,
-          spriteHeight: 16,
-          frames: [makeSpriteFrame('frame0', 16, 16)],
-          fileName: 'player',
-          options: defaultOptions,
-        })
-      );
-      expect(text).toContain('include "player_sprite.asm"');
     });
   });
 

@@ -20,7 +20,6 @@ function makeInstrument(): MusicInstrument {
     name: 'Lead',
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
   };
@@ -92,7 +91,7 @@ describe('exportMusicASM', () => {
 
     expect(text).toContain('org     $8000');
     expect(text).toContain('pasmo --tapbas mytrack.asm mytrack.tap');
-    expect(text).toContain('fuse mytrack.tap');
+    expect(text).toContain('fuse --machine 128 mytrack.tap');
     expect(text).toContain('end     start');
   });
 
@@ -162,7 +161,6 @@ describe('exportMusicASM', () => {
       name: 'Short',
       volumeEnvelope: [15, 10, 5],
       loopStart: 2,
-      useToneEnvelope: false,
       useNoise: false,
       noisePeriod: 0,
     };

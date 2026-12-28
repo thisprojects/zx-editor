@@ -34,9 +34,8 @@ describe('PRESET_INSTRUMENTS', () => {
     });
   });
 
-  it('every instrument has boolean useToneEnvelope and useNoise flags', () => {
+  it('every instrument has a boolean useNoise flag', () => {
     PRESET_INSTRUMENTS.forEach((inst) => {
-      expect(typeof inst.useToneEnvelope).toBe('boolean');
       expect(typeof inst.useNoise).toBe('boolean');
     });
   });
@@ -56,12 +55,12 @@ describe('PRESET_INSTRUMENTS', () => {
     expect(names).toContain('Tom');
   });
 
-  it('includes synth instruments: Bass, Lead, Stab, AY Envelope', () => {
+  it('includes synth instruments: Bass, Lead, Stab, Sustain', () => {
     const names = PRESET_INSTRUMENTS.map((i) => i.name);
     expect(names).toContain('Bass');
     expect(names).toContain('Lead');
     expect(names).toContain('Stab');
-    expect(names).toContain('AY Envelope');
+    expect(names).toContain('Sustain');
   });
 
   it('includes special effects: Echo, Reverb Tail, Delay, Noise Sweep, Explosion, Laser', () => {
@@ -81,10 +80,6 @@ describe('PRESET_INSTRUMENTS', () => {
     });
   });
 
-  it('AY Envelope preset uses the hardware envelope', () => {
-    const inst = PRESET_INSTRUMENTS.find((i) => i.name === 'AY Envelope')!;
-    expect(inst.useToneEnvelope).toBe(true);
-  });
 
   it('Delay preset has silent gaps to create the delay effect', () => {
     const inst = PRESET_INSTRUMENTS.find((i) => i.name === 'Delay')!;

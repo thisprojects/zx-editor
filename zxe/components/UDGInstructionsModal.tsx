@@ -24,10 +24,10 @@ export function UDGInstructionsModal({ isOpen, onClose }: UDGInstructionsModalPr
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-gray-700">
-          <h2 className="text-xl font-bold text-white">UDG Sprite Editor — How to Use</h2>
+          <h2 className="text-xl font-bold text-white">UDG Editor — How to Use</h2>
           <button
             onClick={handleClose}
             className="text-gray-400 hover:text-white text-2xl leading-none"
@@ -55,7 +55,8 @@ export function UDGInstructionsModal({ isOpen, onClose }: UDGInstructionsModalPr
             <p>
               The canvas is made up of <strong className="text-white">8×8 pixel squares</strong>, each
               representing one UDG slot. Resize the canvas in the toolbar — the total cannot exceed{' '}
-              <strong className="text-white">21 cells</strong> (the hardware limit).
+              <strong className="text-white">21 cells</strong> (the hardware limit). A 128K in 128 mode
+              has only 19: choose your Spectrum in the toolbar and the editor warns you.
             </p>
             <p className="mt-2 font-semibold text-white">Ink Pencil and Line Tools</p>
             <p className="mt-1">
@@ -77,8 +78,8 @@ export function UDGInstructionsModal({ isOpen, onClose }: UDGInstructionsModalPr
             <p>
               <strong className="text-white">Export ASM</strong> produces a <code className="bg-gray-700 px-1 rounded">.asm</code> file
               containing the UDG pixel data and attribute data as <code className="bg-gray-700 px-1 rounded">defb</code> bytes,
-              along with helper routines for loading and printing the sprite. Include it in your project with{' '}
-              <code className="bg-gray-700 px-1 rounded">include "mysprite.asm"</code> and point the UDG system
+              with constants for its size. It holds data only: your program does the printing. Include it in your project with{' '}
+              <code className="bg-gray-700 px-1 rounded">include &quot;mysprite.asm&quot;</code> and point the UDG system
               variable (<code className="bg-gray-700 px-1 rounded">23675</code>) at the data.
             </p>
             <p className="mt-2">

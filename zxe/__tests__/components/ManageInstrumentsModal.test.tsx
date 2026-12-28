@@ -33,7 +33,6 @@ function makeInstrument(id: string, name: string): MusicInstrument {
     name,
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 0,
   };
@@ -185,7 +184,6 @@ describe('ManageInstrumentsModal', () => {
         name: 'Loaded Inst',
         volumeEnvelope: Array(16).fill(8),
         loopStart: 0,
-        useToneEnvelope: true,
         useNoise: false,
         noisePeriod: 0,
       };
@@ -195,7 +193,7 @@ describe('ManageInstrumentsModal', () => {
       expect(props.onAddInstrument).toHaveBeenCalledTimes(1);
       expect(props.onUpdate).toHaveBeenCalledWith(
         props.instruments.length,
-        expect.objectContaining({ name: 'Loaded Inst', useToneEnvelope: true })
+        expect.objectContaining({ name: 'Loaded Inst' })
       );
       jest.useRealTimers();
     });
@@ -220,7 +218,6 @@ describe('ManageInstrumentsModal', () => {
         expect.objectContaining({
           name: 'Loaded',
           loopStart: 15,
-          useToneEnvelope: false,
           useNoise: false,
           noisePeriod: 0,
         })

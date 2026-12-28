@@ -1,6 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { useLevelDrawing } from '@/hooks/useLevelDrawing';
-import { TileData, ScreenData, TileSize } from '@/types';
+import { TileData, ScreenData } from '@/types';
 import { LEVEL_GRID_SIZES } from '@/constants';
 
 describe('useLevelDrawing hook', () => {

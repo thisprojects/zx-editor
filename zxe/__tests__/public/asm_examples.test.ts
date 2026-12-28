@@ -14,11 +14,11 @@ describe('asm_examples.html', () => {
 
     it('has an introduction section explaining the page', () => {
       expect(html).toMatch(/<section id="introduction">/);
-      expect(html).toMatch(/worked examples — one per editor/);
+      expect(html).toMatch(/worked examples for the UDG, Player Sprite, Scene, Tile, Level, Charset and Music editors/);
     });
 
-    it('links back to the Z80 Assembly Introduction', () => {
-      expect(html).toContain('href="/z80_book.html"');
+    it('does not link to the retired assembly guide', () => {
+      expect(html).not.toContain('z80_book');
     });
 
     it('has a UDG example section', () => {

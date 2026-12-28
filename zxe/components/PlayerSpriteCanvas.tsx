@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useEffect, useCallback, useState } from 'react';
-import { Tool, Attribute, Point, SoftwareSpriteFrame } from '@/types';
+import { Tool, Attribute, Point } from '@/types';
 import { CHAR_SIZE, SOFTWARE_SPRITE_SIZES } from '@/constants';
 import { getColourHex } from '@/utils/colors';
 import { getLinePoints } from '@/utils/drawing';
@@ -213,28 +213,7 @@ export function PlayerSpriteCanvas({
         }
       }
     }
-  }, [
-    pixels,
-    attributes,
-    canvasHeight,
-    canvasWidth,
-    widthChars,
-    heightChars,
-    currentTool,
-    lineStart,
-    linePreview,
-    pixelSize,
-    isPlaying,
-    onionSkinEnabled,
-    onionSkinOpacity,
-    previousFramePixels,
-    backgroundImage,
-    backgroundOpacity,
-    backgroundEnabled,
-    backgroundX,
-    backgroundY,
-    backgroundScale,
-  ]);
+  }, [backgroundImage, backgroundEnabled, isPlaying, onionSkinEnabled, previousFramePixels, currentTool, lineStart, linePreview, backgroundOpacity, backgroundScale, backgroundX, pixelSize, backgroundY, onionSkinOpacity, spriteHeight, spriteWidth, heightChars, widthChars, attributes, pixels, canvasWidth, canvasHeight]);
 
   useEffect(() => {
     drawCanvas();
@@ -458,9 +437,9 @@ export function PlayerSpriteCanvas({
   };
 
   return (
-    <div className="p-4 h-screen flex flex-col">
+    <div className="h-[calc(100vh-40px)] flex flex-col">
       {/* Canvas */}
-      <div ref={containerRef} className="flex-1 bg-gray-800 rounded-lg p-4 overflow-auto flex items-center justify-center">
+      <div ref={containerRef} className="flex-1 bg-gray-950 p-4 overflow-auto flex items-center justify-center">
         <div className="flex flex-col items-center">
           <div
             style={{
@@ -485,7 +464,7 @@ export function PlayerSpriteCanvas({
             <p className="text-xs mt-1">
               {getSpriteInfo()} | Frame {currentFrameIndex + 1} of {totalFrames}
             </p>
-            <p className="text-xs text-gray-500 mt-1">Right-click drag to pan • Scroll to zoom</p>
+            <p className="text-xs text-gray-400 mt-1">Right-click drag to pan • Scroll to zoom</p>
           </div>
         </div>
       </div>

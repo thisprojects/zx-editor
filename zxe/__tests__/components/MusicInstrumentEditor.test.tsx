@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MusicInstrumentEditor } from '@/components/MusicInstrumentEditor';
 import { MusicInstrument } from '@/types';
 import { NOTE_NAMES } from '@/constants';
@@ -18,7 +18,6 @@ function makeInstrument(overrides: Partial<MusicInstrument> = {}): MusicInstrume
     name: 'Lead',
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
     ...overrides,
@@ -75,12 +74,6 @@ describe('MusicInstrumentEditor', () => {
     expect(props.onUpdate).toHaveBeenCalledWith({ name: 'Bass' });
   });
 
-  it('toggles the AY hardware envelope checkbox', () => {
-    const props = createDefaultProps();
-    render(<MusicInstrumentEditor {...props} />);
-    fireEvent.click(screen.getByText('AY hardware envelope'));
-    expect(props.onUpdate).toHaveBeenCalledWith({ useToneEnvelope: true });
-  });
 
   it('toggles the noise checkbox', () => {
     const props = createDefaultProps();
@@ -267,10 +260,10 @@ describe('MusicInstrumentEditor', () => {
     await act(async () => { fireEvent.click(screen.getByText('▶ Preview')); });
     // Tick 1: triggers note (envStep→0, then reads env[0]=10, advances to 1)
     act(() => { jest.advanceTimersByTime(20); });
-    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 10, false);
+    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 10);
     // Tick 2: reads env[1]=8
     act(() => { jest.advanceTimersByTime(20); });
-    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 8, false);
+    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 8);
   });
 
   it('loops the envelope back to loopStart when it reaches the end', async () => {
@@ -285,17 +278,9 @@ describe('MusicInstrumentEditor', () => {
     act(() => { jest.advanceTimersByTime(20); }); // reads env[2]=5, next=3
     act(() => { jest.advanceTimersByTime(20); }); // reads env[3]=1, next loops to loopStart=1
     act(() => { jest.advanceTimersByTime(20); }); // reads env[1]=9 again
-    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 9, false);
+    expect(mockSetVolume).toHaveBeenLastCalledWith(0, 9);
   });
 
-  it('uses useToneEnvelope flag when setting volume', async () => {
-    const props = createDefaultProps();
-    props.instrument = makeInstrument({ useToneEnvelope: true });
-    render(<MusicInstrumentEditor {...props} />);
-    await act(async () => { fireEvent.click(screen.getByText('▶ Preview')); });
-    act(() => { jest.advanceTimersByTime(20); });
-    expect(mockSetVolume).toHaveBeenCalledWith(0, expect.any(Number), true);
-  });
 
   it('sets noise period and enables noise in the mixer for a noise instrument', async () => {
     const props = createDefaultProps();
@@ -315,7 +300,7 @@ describe('MusicInstrumentEditor', () => {
     await act(async () => { fireEvent.click(screen.getByText('▶ Preview')); });
 
     // Update the instrument prop (simulates user editing)
-    const updatedInstrument = makeInstrument({ useToneEnvelope: true });
+    const updatedInstrument = makeInstrument({ loopStart: 0 });
     rerender(
       <MusicInstrumentEditor
         instrument={updatedInstrument}
@@ -325,8 +310,8 @@ describe('MusicInstrumentEditor', () => {
     );
     mockSetVolume.mockClear();
     act(() => { jest.advanceTimersByTime(20); });
-    // The tick should now use the updated instrument's useToneEnvelope flag
-    expect(mockSetVolume).toHaveBeenCalledWith(0, expect.any(Number), true);
+    // The tick should now use the updated instrument
+    expect(mockSetVolume).toHaveBeenCalledWith(0, expect.any(Number));
   });
 
   it('changing the note selector updates the note used on the next retrigger', async () => {

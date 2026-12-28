@@ -103,13 +103,6 @@ export interface SoftwareSpriteExportOptions {
 }
 
 // Charset Editor types
-export interface CharsetProjectData {
-  version: number;
-  type: 'charset';
-  charCount: number;
-  chars: boolean[][][]; // [charIndex][row][col]
-}
-
 // Music Editor (AY-3-8912 tracker) types
 export type NoteName = 'C' | 'C#' | 'D' | 'D#' | 'E' | 'F' | 'F#' | 'G' | 'G#' | 'A' | 'A#' | 'B';
 export const NOTE_OFF = 'OFF';
@@ -136,18 +129,8 @@ export interface MusicInstrument {
   name: string;
   volumeEnvelope: number[]; // 0-15 steps, applied once per tick
   loopStart: number;        // index to loop back to once envelope ends
-  useToneEnvelope: boolean; // use AY hardware envelope generator instead of fixed volume
   useNoise: boolean;
   noisePeriod: number;      // 0-31
-}
-
-export interface MusicProjectData {
-  version: number;
-  type: 'music';
-  patterns: MusicPattern[];
-  instruments: MusicInstrument[];
-  orderList: number[];   // sequence of pattern indices
-  ticksPerRow: number;   // 50Hz ticks per pattern row (tempo)
 }
 
 // Project file
@@ -162,3 +145,6 @@ export interface SoftwareSpriteProjectData {
   loopAnimation: boolean;
   exportOptions: SoftwareSpriteExportOptions;
 }
+
+// The Spectrum being made for
+export type Machine = '48' | '128';

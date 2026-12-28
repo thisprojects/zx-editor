@@ -24,7 +24,7 @@ export function PlayerSpriteInstructionsModal({ isOpen, onClose }: PlayerSpriteI
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-gray-700">
           <h2 className="text-xl font-bold text-white">Player Sprite Editor — How to Use</h2>
@@ -49,8 +49,8 @@ export function PlayerSpriteInstructionsModal({ isOpen, onClose }: PlayerSpriteI
             </p>
             <p className="mt-2">
               Software sprites are <strong className="text-white">monochrome</strong> — pixels are either
-              set or clear. Colour is applied separately by writing to the attribute area at runtime; it is
-              not stored in the sprite data.
+              set or clear. The colours you choose are exported separately, one byte for each character
+              cell, for your program to write to the attribute area if it wants them.
             </p>
           </section>
 
@@ -95,9 +95,9 @@ export function PlayerSpriteInstructionsModal({ isOpen, onClose }: PlayerSpriteI
             <p>
               <strong className="text-white">Export ASM</strong> produces a <code className="bg-gray-700 px-1 rounded">.asm</code> file
               containing sprite pixel data, mask data, and pre-shifted variants as{' '}
-              <code className="bg-gray-700 px-1 rounded">defb</code> bytes, with a draw routine and lookup
-              tables included. Configure which options to include using the export settings in the toolbar
-              before exporting.
+              <code className="bg-gray-700 px-1 rounded">defb</code> bytes, with lookup tables if you turn on Lookup Table. It holds data
+              only: the draw routine is yours to write. Choose whether to include masks and pre-shifts with
+              the export options in the toolbar.
             </p>
             <p className="mt-2">
               <a

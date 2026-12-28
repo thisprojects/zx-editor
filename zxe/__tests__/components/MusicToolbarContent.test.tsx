@@ -12,7 +12,6 @@ function makeInstrument(id: string, name: string): MusicInstrument {
     name,
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
   };

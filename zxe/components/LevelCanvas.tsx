@@ -343,7 +343,7 @@ export function LevelCanvas({
           {pixelSize}x | {gridSize.cols}×{gridSize.rows} tiles | {tileSize}×{tileSize}px
           {hoverCell && ` | Cell: ${hoverCell.col},${hoverCell.row}`}
         </div>
-        <div className="text-gray-400">Right-click drag to pan • Scroll to zoom</div>
+        <div className="text-gray-400">Right-click to clear • Middle-drag to pan • Scroll to zoom</div>
       </div>
     </div>
   );

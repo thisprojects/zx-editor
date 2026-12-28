@@ -27,7 +27,7 @@ export function UndoRedoButtons({
           className={`p-1.5 rounded ${
             canUndo
               ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-              : 'bg-gray-800 text-gray-500 cursor-not-allowed'
+              : 'bg-gray-700/50 text-gray-500 cursor-not-allowed'
           }`}
           title="Undo (Ctrl+Z)"
         >
@@ -42,7 +42,7 @@ export function UndoRedoButtons({
           className={`p-1.5 rounded ${
             canRedo
               ? 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-              : 'bg-gray-800 text-gray-500 cursor-not-allowed'
+              : 'bg-gray-700/50 text-gray-500 cursor-not-allowed'
           }`}
           title="Redo (Ctrl+Y)"
         >

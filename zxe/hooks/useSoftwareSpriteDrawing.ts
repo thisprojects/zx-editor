@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useHistory } from './useHistory';
-import { Tool, Attribute, Point, SoftwareSpriteWidth, SoftwareSpriteHeight, SoftwareSpriteFrame } from '@/types';
+import { Tool, Point, SoftwareSpriteWidth, SoftwareSpriteHeight, SoftwareSpriteFrame } from '@/types';
 import {
   CHAR_SIZE,
   SOFTWARE_SPRITE_SIZES,
@@ -74,7 +74,9 @@ export function useSoftwareSpriteDrawing({
   } = useHistory<SoftwareSpriteFrame[]>([
     createEmptyFrame(canvasWidth, canvasHeight, widthChars, heightChars, 'Frame 1'),
   ]);
-  const [currentFrameIndex, setCurrentFrameIndex] = useState(0);
+  const [selectedFrame, setCurrentFrameIndex] = useState(0);
+  // Undo can leave fewer frames than there were when one was selected.
+  const currentFrameIndex = Math.min(selectedFrame, frames.length - 1);
 
   // Animation state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -104,7 +106,7 @@ export function useSoftwareSpriteDrawing({
   const [linePreview, setLinePreview] = useState<Point | null>(null);
 
   // Current frame data (derived)
-  const currentFrame = frames[currentFrameIndex] || frames[0];
+  const currentFrame = frames[currentFrameIndex];
   const pixels = currentFrame?.pixels || createEmptyPixels(canvasWidth, canvasHeight);
   const attributes = currentFrame?.attributes || [];
 
@@ -172,7 +174,7 @@ export function useSoftwareSpriteDrawing({
       newFrames[currentFrameIndex] = frame;
       return newFrames;
     });
-  }, [currentFrameIndex, currentInk, currentBright, isPlaying]);
+  }, [isPlaying, setFrames, currentFrameIndex, currentInk, currentBright]);
 
   // Draw a line between two points
   const drawLine = useCallback((start: Point, end: Point) => {
@@ -215,7 +217,7 @@ export function useSoftwareSpriteDrawing({
       newFrames[currentFrameIndex] = frame;
       return newFrames;
     });
-  }, [currentFrameIndex, currentInk, currentBright, isPlaying]);
+  }, [isPlaying, setFrames, currentFrameIndex, currentInk, currentBright]);
 
   // Bucket fill: set paper colour for the 8x8 cell at given pixel coordinates
   const bucketFill = useCallback((x: number, y: number) => {
@@ -242,7 +244,7 @@ export function useSoftwareSpriteDrawing({
 
       return newFrames;
     });
-  }, [currentFrameIndex, currentInk, currentBright, isPlaying]);
+  }, [isPlaying, setFrames, currentFrameIndex, currentInk, currentBright]);
 
   // Select a tool
   const selectTool = useCallback((tool: Tool) => {
@@ -255,6 +257,7 @@ export function useSoftwareSpriteDrawing({
   const clearFrame = useCallback(() => {
     if (isPlaying) return;
 
+    pushHistory();
     setFrames((prev) => {
       const newFrames = [...prev];
       newFrames[currentFrameIndex] = createEmptyFrame(
@@ -271,29 +274,31 @@ export function useSoftwareSpriteDrawing({
     });
     setLineStart(null);
     setLinePreview(null);
-  }, [currentFrameIndex, canvasWidth, canvasHeight, widthChars, heightChars, isPlaying, currentInk, currentBright]);
+  }, [isPlaying, pushHistory, setFrames, currentFrameIndex, canvasWidth, canvasHeight, widthChars, heightChars, currentInk, currentBright]);
 
   // Clear all frames
   const clearAllFrames = useCallback(() => {
     if (isPlaying) return;
 
+    pushHistory();
     setFrames([createEmptyFrame(canvasWidth, canvasHeight, widthChars, heightChars, 'Frame 1', currentInk, currentBright)]);
     setCurrentFrameIndex(0);
     setLineStart(null);
     setLinePreview(null);
-  }, [canvasWidth, canvasHeight, widthChars, heightChars, isPlaying, currentInk, currentBright]);
+  }, [isPlaying, pushHistory, setFrames, canvasWidth, canvasHeight, widthChars, heightChars, currentInk, currentBright]);
 
   // Add new frame
   const addFrame = useCallback(() => {
     if (frames.length >= MAX_ANIMATION_FRAMES) return;
     if (isPlaying) return;
 
+    pushHistory();
     setFrames((prev) => [
       ...prev,
       createEmptyFrame(canvasWidth, canvasHeight, widthChars, heightChars, `Frame ${prev.length + 1}`, currentInk, currentBright),
     ]);
     setCurrentFrameIndex(frames.length);
-  }, [frames.length, canvasWidth, canvasHeight, widthChars, heightChars, isPlaying, currentInk, currentBright]);
+  }, [frames.length, isPlaying, pushHistory, setFrames, canvasWidth, canvasHeight, widthChars, heightChars, currentInk, currentBright]);
 
   // Duplicate current frame
   const duplicateFrame = useCallback(() => {
@@ -309,46 +314,27 @@ export function useSoftwareSpriteDrawing({
       duration: frameToDuplicate.duration,
     };
 
+    pushHistory();
     setFrames((prev) => {
       const newFrames = [...prev];
       newFrames.splice(currentFrameIndex + 1, 0, newFrame);
       return newFrames;
     });
     setCurrentFrameIndex(currentFrameIndex + 1);
-  }, [frames, currentFrameIndex, isPlaying]);
+  }, [frames, isPlaying, currentFrameIndex, pushHistory, setFrames]);
 
   // Delete current frame
   const deleteFrame = useCallback(() => {
     if (frames.length <= 1) return;
     if (isPlaying) return;
 
+    pushHistory();
     setFrames((prev) => {
       const newFrames = prev.filter((_, i) => i !== currentFrameIndex);
       return newFrames;
     });
     setCurrentFrameIndex((prev) => Math.min(prev, frames.length - 2));
-  }, [frames.length, currentFrameIndex, isPlaying]);
-
-  // Reorder frames
-  const reorderFrames = useCallback((fromIndex: number, toIndex: number) => {
-    if (isPlaying) return;
-
-    setFrames((prev) => {
-      const newFrames = [...prev];
-      const [movedFrame] = newFrames.splice(fromIndex, 1);
-      newFrames.splice(toIndex, 0, movedFrame);
-      return newFrames;
-    });
-
-    // Adjust current frame index if needed
-    if (currentFrameIndex === fromIndex) {
-      setCurrentFrameIndex(toIndex);
-    } else if (fromIndex < currentFrameIndex && toIndex >= currentFrameIndex) {
-      setCurrentFrameIndex((prev) => prev - 1);
-    } else if (fromIndex > currentFrameIndex && toIndex <= currentFrameIndex) {
-      setCurrentFrameIndex((prev) => prev + 1);
-    }
-  }, [currentFrameIndex, isPlaying]);
+  }, [frames.length, isPlaying, pushHistory, setFrames, currentFrameIndex]);
 
   // Rename frame
   const renameFrame = useCallback((index: number, newName: string) => {
@@ -357,16 +343,7 @@ export function useSoftwareSpriteDrawing({
       newFrames[index] = { ...newFrames[index], name: newName };
       return newFrames;
     });
-  }, []);
-
-  // Update frame duration
-  const setFrameDuration = useCallback((index: number, duration: number) => {
-    setFrames((prev) => {
-      const newFrames = [...prev];
-      newFrames[index] = { ...newFrames[index], duration };
-      return newFrames;
-    });
-  }, []);
+  }, [setFrames]);
 
   // Change sprite size (clears all frames)
   const setSpriteSize = useCallback((width: SoftwareSpriteWidth, height: SoftwareSpriteHeight) => {
@@ -457,13 +434,10 @@ export function useSoftwareSpriteDrawing({
     frames,
     currentFrameIndex,
     setCurrentFrameIndex,
-    currentFrame,
     addFrame,
     duplicateFrame,
     deleteFrame,
-    reorderFrames,
     renameFrame,
-    setFrameDuration,
 
     // Current frame data
     pixels,

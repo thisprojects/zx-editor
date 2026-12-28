@@ -98,6 +98,10 @@ describe('constants', () => {
     });
 
     describe('noteToPeriod', () => {
+      it('stops at the longest period the chip holds, rather than wrapping', () => {
+        expect(noteToPeriod('C', 0)).toBe(4095);
+      });
+
       it('should match the known A4=440Hz reference period', () => {
         // period = round(clock / (16 * freq)) = round(1773400 / (16 * 440))
         expect(noteToPeriod('A', 4)).toBe(Math.round(1773400 / (16 * 440)));

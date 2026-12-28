@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import { Attribute, ProjectData } from '@/types';
+import { Attribute } from '@/types';
 import { CHAR_SIZE, DEFAULT_CHARS_WIDTH, DEFAULT_CHARS_HEIGHT, MAX_UDG_CHARS } from '@/constants';
 import { getDrawnBounds } from '@/utils/drawing';
 import { exportASM } from '@/utils/export';
@@ -51,14 +51,14 @@ export function useProject({
   }, [charsWidth, charsHeight, pixels, attributes, fileName]);
 
   // Export as ASM
-  const handleExportASM = useCallback(() => {
+  const handleExportASM = useCallback((dataOnly: boolean = false) => {
     const bounds = getDrawnBounds(pixels, charsWidth, charsHeight, attributes);
     if (!bounds) {
       alert('Nothing to export - draw something first!');
       return;
     }
 
-    exportASM({ pixels, attributes, bounds, fileName });
+    exportASM({ ...(dataOnly && { dataOnly }), pixels, attributes, bounds, fileName });
   }, [pixels, attributes, charsWidth, charsHeight, fileName]);
 
   // Load project file

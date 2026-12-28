@@ -60,9 +60,8 @@ export class AYEmulator {
     this.writeRegister(coarseReg, (period >> 8) & 0x0f);
   }
 
-  setVolume(channel: 0 | 1 | 2, volume: number, useEnvelope = false): void {
-    const reg = AY_REG.VOLUME_A + channel;
-    this.writeRegister(reg, (volume & 0x0f) | (useEnvelope ? 0x10 : 0));
+  setVolume(channel: 0 | 1 | 2, volume: number): void {
+    this.writeRegister(AY_REG.VOLUME_A + channel, volume & 0x0f);
   }
 
   setMixer(mixer: number): void {
@@ -71,12 +70,6 @@ export class AYEmulator {
 
   setNoisePeriod(period: number): void {
     this.writeRegister(AY_REG.NOISE_PERIOD, period & 0x1f);
-  }
-
-  setEnvelope(period: number, shape: number): void {
-    this.writeRegister(AY_REG.ENV_FINE, period & 0xff);
-    this.writeRegister(AY_REG.ENV_COARSE, (period >> 8) & 0xff);
-    this.writeRegister(AY_REG.ENV_SHAPE, shape & 0x0f);
   }
 
   silence(): void {

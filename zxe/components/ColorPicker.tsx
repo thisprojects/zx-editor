@@ -20,7 +20,9 @@ export function ColorPicker({ label, selectedIndex, onSelect, bright, vertical =
             key={`${label}-${index}`}
             onClick={() => onSelect(index)}
             className={`w-8 h-8 rounded border-2 ${
-              selectedIndex === index ? 'border-white' : 'border-gray-600'
+              selectedIndex === index
+                ? 'border-white ring-2 ring-blue-400 ring-offset-2 ring-offset-gray-800'
+                : 'border-gray-500'
             }`}
             style={{ backgroundColor: bright ? colour.bright : colour.normal }}
             title={colour.name}

@@ -112,8 +112,6 @@ describe('PlayerSpriteCanvas component', () => {
 
       render(<PlayerSpriteCanvas {...props} />);
 
-      // Check that fillStyle was never set to grey for onion skin
-      const fillStyleCalls = mockFillRect.mock.calls;
       // When onion skin is disabled, grey (#888888) should not be used
       expect(mockContext.fillStyle).not.toBe('#888888');
     });

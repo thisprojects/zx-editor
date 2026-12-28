@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useMusicSequencer } from '@/hooks/useMusicSequencer';
 import { useMusicProject } from '@/hooks/useMusicProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -10,24 +11,24 @@ import { MusicPatternCanvas, KEY_TO_NOTE_BASE, KEY_TO_NOTE_UP } from '@/componen
 import { ManageInstrumentsModal } from '@/components/ManageInstrumentsModal';
 import { MusicInstructionsModal, shouldShowMusicInstructions } from '@/components/MusicInstructionsModal';
 import { FileNameModal } from '@/components/FileNameModal';
+import { MachineToggle } from '@/components/MachineToggle';
+import { useMachine } from '@/hooks/useMachine';
 import { MUSIC_CHANNELS } from '@/constants';
+
+const NO_AY = 'A 48K Spectrum has no AY sound chip, so an exported tune would be silent. Choose 128K to export.';
 
 export default function MusicEditorPage() {
   const [fileName, setFileName] = useState('music');
   const [toolbarOpen, setToolbarOpen] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowMusicInstructions);
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'export' | null>(null);
   const [showInstrumentManager, setShowInstrumentManager] = useState(false);
 
-  useEffect(() => {
-    setShowInstructions(shouldShowMusicInstructions());
-  }, []);
-
   const seq = useMusicSequencer();
   useUndoRedoShortcuts({ onUndo: seq.undo, onRedo: seq.redo });
 
-  const project = useMusicProject({
+  const { projectInputRef, ...project } = useMusicProject({
     patterns: seq.patterns,
     instruments: seq.instruments,
     orderList: seq.orderList,
@@ -41,6 +42,7 @@ export default function MusicEditorPage() {
     (e: React.KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return; // a shortcut, not a note
 
       if (e.key === 'ArrowUp') {
         e.preventDefault();
@@ -88,11 +90,25 @@ export default function MusicEditorPage() {
     [seq]
   );
 
+  const exportAsLibrary = useRef(false);
+  const { machine, setMachine } = useMachine();
+
+  const openExport = (library: boolean) => {
+    if (machine === '48') {
+      alert(NO_AY);
+      return;
+    }
+    exportAsLibrary.current = library;
+    setModalAction('export');
+    setShowModal(true);
+  };
+
   const handleModalConfirm = () => {
     if (modalAction === 'save') {
       project.saveProject();
     } else if (modalAction === 'export') {
-      project.exportAsm();
+      if (exportAsLibrary.current) project.exportLibrary();
+      else project.exportAsm();
     }
     setShowModal(false);
     setModalAction(null);
@@ -109,10 +125,10 @@ export default function MusicEditorPage() {
         isOpen={toolbarOpen}
         onToggle={() => setToolbarOpen(!toolbarOpen)}
         title="Music Editor"
-        widthClassName="w-[220px]"
         infoId="music-editor-info"
         infoDescription="Compose AY-3-8912 tracker music for the ZX Spectrum 128K across 3 channels. Preview live in your browser, then export as assembly to run on real hardware or in Fuse."
       >
+        <MachineToggle machine={machine} onChange={setMachine} warning={machine === '48' ? NO_AY : null} />
         <MusicToolbarContent
           patterns={seq.patterns}
           instruments={seq.instruments}
@@ -134,12 +150,13 @@ export default function MusicEditorPage() {
           historyIndex={seq.historyIndex}
           onLoad={project.triggerLoadDialog}
           onSave={() => { setModalAction('save'); setShowModal(true); }}
-          onExportAsm={() => { setModalAction('export'); setShowModal(true); }}
+          onExportAsm={() => openExport(false)}
+          onExportLibrary={() => openExport(true)}
         />
       </EditorToolbar>
 
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
@@ -147,7 +164,7 @@ export default function MusicEditorPage() {
       />
 
       <div
-        className={`min-h-screen transition-all duration-300 ${toolbarOpen ? 'ml-[220px]' : 'ml-0'}`}
+        className={`min-h-[calc(100vh-40px)] bg-gray-950 transition-all duration-300 ${toolbarOpen ? 'ml-[264px]' : 'ml-0'}`}
         tabIndex={0}
         onKeyDown={handleKeyDown}
       >
@@ -167,8 +184,6 @@ export default function MusicEditorPage() {
               cursorChannel={seq.cursorChannel}
               playingRow={seq.isPlaying ? seq.playingRow : null}
               onSetCursor={(channel, row) => { seq.setCursorChannel(channel); seq.setCursorRow(row); }}
-              onEnterNote={seq.enterNote}
-              onEnterNoteOff={seq.enterNoteOff}
               onClearCell={seq.clearCell}
               onSetCell={seq.setCell}
             />

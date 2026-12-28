@@ -20,8 +20,8 @@ describe('scene_examples.html', () => {
       expect(html).toMatch(/<section id="introduction">/);
     });
 
-    it('links back to the Z80 Assembly Introduction', () => {
-      expect(html).toContain('href="/z80_book.html"');
+    it('does not link to the retired assembly guide', () => {
+      expect(html).not.toContain('z80_book');
     });
 
     it('has the scene example section', () => {
@@ -69,8 +69,8 @@ describe('scene_examples.html', () => {
   });
 
   describe('INCBIN explanation', () => {
-    it('includes the incbin directive referencing myscreen.scr', () => {
-      expect(html).toMatch(/<span class="directive">incbin<\/span>\s*<span class="string">"myscreen\.scr"<\/span>/);
+    it('includes the incbin directive referencing screen.scr', () => {
+      expect(html).toMatch(/<span class="directive">incbin<\/span>\s*<span class="string">"screen\.scr"<\/span>/);
     });
 
     it('includes the screen_data label', () => {

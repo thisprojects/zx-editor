@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback } from 'react';
 import { useHistory } from './useHistory';
 import { Tool, Attribute, Point } from '@/types';
 import { SCREEN_CHARS_WIDTH, SCREEN_CHARS_HEIGHT, CHAR_SIZE } from '@/constants';
@@ -59,7 +59,6 @@ export function useSceneDrawing() {
   const [backgroundAdjustMode, setBackgroundAdjustMode] = useState(false);
 
   const [currentInk, setCurrentInk] = useState(7);
-  const [currentPaper, setCurrentPaper] = useState(0);
   const [currentBright, setCurrentBright] = useState(false);
   const [currentTool, setCurrentTool] = useState<Tool>('pencil');
   const [isDrawing, setIsDrawing] = useState(false);
@@ -168,8 +167,6 @@ export function useSceneDrawing() {
     attributes,
     currentInk,
     setCurrentInk,
-    currentPaper,
-    setCurrentPaper,
     currentBright,
     setCurrentBright,
     currentTool,

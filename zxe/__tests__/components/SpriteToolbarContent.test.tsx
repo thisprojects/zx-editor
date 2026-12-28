@@ -179,9 +179,9 @@ describe('SpriteToolbarContent', () => {
       expect(onBrightChange).toHaveBeenCalledWith(false);
     });
 
-    it('should show yellow background when bright is on', () => {
+    it('should show blue background when bright is on', () => {
       renderWithProvider(<SpriteToolbarContent {...defaultProps} currentBright={true} />);
-      expect(screen.getByTitle('Toggle bright')).toHaveClass('bg-yellow-500');
+      expect(screen.getByTitle('Toggle bright')).toHaveClass('bg-blue-500');
     });
 
     it('should show gray background when bright is off', () => {
@@ -466,79 +466,6 @@ describe('SpriteToolbarContent', () => {
       fireEvent.change(slider, { target: { value: '200' } });
 
       expect(onBackgroundScaleChange).toHaveBeenCalledWith(2);
-    });
-  });
-
-  describe('info tooltips', () => {
-    it('should render info icons for tools', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButtons = screen.getAllByTitle('More info');
-      expect(infoButtons.length).toBeGreaterThanOrEqual(5); // At least pencil, line, rubber, bucket, pan
-    });
-
-    it('should show pencil tool info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButtons = screen.getAllByRole('button', { name: /info about pencil/i });
-      expect(infoButtons.length).toBeGreaterThan(0);
-
-      fireEvent.click(infoButtons[0]);
-      expect(screen.getByText(/draw individual pixels/i)).toBeInTheDocument();
-    });
-
-    it('should show line tool info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about line/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/draw straight lines/i)).toBeInTheDocument();
-    });
-
-    it('should show rubber tool info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about rubber/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/erase pixels/i)).toBeInTheDocument();
-    });
-
-    it('should show bucket tool info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about bucket/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/fill an area/i)).toBeInTheDocument();
-    });
-
-    it('should show pan tool info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about pan/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/navigate the canvas/i)).toBeInTheDocument();
-    });
-
-    it('should show bright info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about bright/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/toggle bright mode/i)).toBeInTheDocument();
-    });
-
-    it('should show scale info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about scale/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/adjust the zoom level/i)).toBeInTheDocument();
-    });
-
-    it('should show trace image info when clicked', () => {
-      renderWithProvider(<SpriteToolbarContent {...defaultProps} />);
-      const infoButton = screen.getByRole('button', { name: /info about trace image/i });
-
-      fireEvent.click(infoButton);
-      expect(screen.getByText(/load a reference image/i)).toBeInTheDocument();
     });
   });
 });

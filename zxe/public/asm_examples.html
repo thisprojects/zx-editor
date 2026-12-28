@@ -169,7 +169,10 @@ section:last-child { border-bottom: none; }
         <li><a href="/asm_examples.html">UDG</a></li>
         <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
         <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
         <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
       </ul>
     </div>
   </aside>
@@ -183,9 +186,9 @@ section:last-child { border-bottom: none; }
     </div>
 
     <section id="introduction">
-      <p>Every editor in NorbSoft's zx-editor can export its work as a ready-to-assemble <code>.asm</code> file — raw <code>defb</code> bytes plus the constants you need to address them. That data is only half the story, though: to actually <em>see</em> it on a Z80 you need a small viewer program that loads the exported data into the right place in memory and tells the ZX Spectrum to draw it.</p>
-      <p>This section collects worked examples — one per editor — that do exactly that. Each example pairs an exported data file with a short viewer program, walks through how the viewer works, and shows you how to assemble and run the pair on an emulator.</p>
-      <p class="bold-text">Every example here is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load — exactly the workflow described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>.</p>
+      <p>The editors in NorbSoft's zx-editor export either a ready-to-assemble <code>.asm</code> file (raw <code>defb</code> bytes plus the constants you need to address them) or, for scenes and fonts, a binary file you pull in with <code>incbin</code>. That data is only half the story, though: to actually <em>see</em> it on a Z80 you need a small viewer program that loads the exported data into the right place in memory and tells the ZX Spectrum to draw it.</p>
+      <p>This section collects worked examples for the UDG, Player Sprite, Scene, Tile, Level, Charset and Music editors. Each pairs an exported file with a short program, walks through how the viewer works, and shows you how to assemble and run the pair on an emulator.</p>
+      <p class="bold-text">Every example here is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load.</p>
     </section>
 
     <section id="udg-example">
@@ -227,7 +230,7 @@ section:last-child { border-bottom: none; }
       <p>The outer loop runs <code>SPRITE_CHARS</code> times — 21 for the bundled sprite, but whatever your own exported file defines — once per character in the sprite, counted down in <code>B</code> via <code>djnz</code>.</p>
 
       <h2 id="udg-border-flags">Border Flags and the Halt Loop</h2>
-      <p>Two <code>out (254), a</code> calls bracket the drawing work, changing the border colour to give an at-a-glance progress indicator with no text output required: the border turns <strong>red</strong> the instant the program starts running, and <strong>white</strong> once every character has been stamped to the screen. After that the program parks itself in a tight <code>halt</code> / <code>jr halt_loop</code> pair — there is nothing left to do, and <code>halt</code> lets the CPU idle efficiently until the next interrupt.</p>
+      <p>Two <code>out (254), a</code> calls bracket the drawing work, changing the border colour to give an at-a-glance progress indicator with no text output required: the border turns <strong>red</strong> the instant the program starts running, and <strong>white</strong> once every character has been stamped to the screen. The program then puts <code>IY</code> back to <code>$5C3A</code> and turns interrupts on again. This matters whenever your code uses <code>IY</code>: the ROM's interrupt routine writes through it, so interrupts are kept off (<code>di</code>) while it points at sprite data. After that the program parks itself in a tight <code>halt</code> / <code>jr halt_loop</code> pair — there is nothing left to do, and <code>halt</code> lets the CPU idle efficiently until the next interrupt.</p>
 
       <h2 id="udg-exported-data">The Exported Data: udg_7_x_3.asm</h2>
       <p>Before looking at the viewer, here is the file it <code>include</code>s — the <code>.asm</code> the UDG Sprite Editor&#x27;s <strong>Export ASM</strong> produced for the bundled 7x3-character sprite. This is the same shape of file the editor generates for <em>any</em> sprite you export: a header comment summarising its dimensions, the <code>equ</code> constants the viewer relies on, the raw pixel bytes for each character (<code>sprite_udg_data</code>), and one attribute byte per character (<code>sprite_attr_data</code>).</p>
@@ -236,6 +239,7 @@ section:last-child { border-bottom: none; }
 <span class="comment">;</span>
 <span class="comment">; Sprite dimensions: 7x3 characters (56x24 pixels)</span>
 <span class="comment">; Total characters: 21</span>
+<span class="comment">; 48K only as printed text: in 128 mode, codes 163 and up are keywords, not UDGs.</span>
 <span class="comment">; UDG data size: 168 bytes</span>
 <span class="comment">; Attribute data size: 21 bytes</span>
 
@@ -282,7 +286,7 @@ section:last-child { border-bottom: none; }
         <span class="directive">defb</span> $0F,$38,$0F,$22,$0F,$2A,$0F  <span class="comment">; row 0</span>
         <span class="directive">defb</span> $3A,$0F,$22,$0F,$28,$0F,$35  <span class="comment">; row 1</span>
         <span class="directive">defb</span> $0F,$79,$0F,$27,$0F,$2E,$0F  <span class="comment">; row 2</span></code></pre>
-      <p>Two details worth pointing out: <code>FIRST_UDG_CHAR equ 144</code> is the character code you&#x27;d <code>print</code> through the ROM to place this sprite&#x27;s first character on screen — the viewer below bypasses the ROM entirely and pokes bytes straight into screen memory, so it never touches that constant, but your own programs may well want it. And the trailing <code>; char N (row R, col C)</code> / <code>; row N</code> comments on each <code>defb</code> line are generated purely so a human can find their place in the data; the assembler skips over them, and (as the corrected comments in the viewer below remind us) nothing checks that they stay accurate if the data they describe ever changes.</p>
+      <p>Two details worth pointing out: <code>FIRST_UDG_CHAR equ 144</code> is the character code you&#x27;d <code>print</code> through the ROM to place this sprite&#x27;s first character on screen — the viewer below bypasses the ROM entirely and pokes bytes straight into screen memory, so it never touches that constant, but your own programs may well want it. If you do print through the ROM, note that a 128K in 128 mode has only 19 UDGs (codes 144-162), so a 21-character sprite like this one needs a 48K. Poking screen memory, as the viewer does, has no such limit. And the trailing <code>; char N (row R, col C)</code> / <code>; row N</code> comments on each <code>defb</code> line are generated purely so a human can find their place in the data; the assembler skips over them, and nothing checks that they stay accurate if the data they describe ever changes.</p>
 
       <h2 id="udg-source">Source: udg_viewer.asm</h2>
       <p>This is the complete viewer. Its <code>include</code> line names the exported sprite data file it expects to find alongside it — bundled here as <code>udg_7_x_3.asm</code>, a 7x3-character sprite, simply because that&#x27;s the name this particular export was given. When you export your own sprite from the UDG Sprite Editor it will be saved under whatever filename <em>you</em> choose, so you&#x27;d change this line to match. Whatever it&#x27;s called, that file needs to define <code>SPRITE_WIDTH</code>, <code>SPRITE_HEIGHT</code>, <code>SPRITE_CHARS</code>, <code>sprite_udg_data</code> and <code>sprite_attr_data</code> — exactly what the editor&#x27;s ASM export produces, for any sprite up to the 21-character limit.</p>
@@ -326,6 +330,7 @@ section:last-child { border-bottom: none; }
         <span class="keyword">out</span>     (254), a
 
         <span class="keyword">ld</span>      ix, sprite_udg_data     <span class="comment">; IX -&gt; next character's pixel data</span>
+        <span class="keyword">di</span>                              <span class="comment">; the ROM's interrupt routine needs IY</span>
         <span class="keyword">ld</span>      iy, sprite_attr_data    <span class="comment">; IY -&gt; next character's attribute byte</span>
         <span class="keyword">ld</span>      d, ROW_OFFSET           <span class="comment">; D = row within third (2..4)</span>
         <span class="keyword">ld</span>      e, START_COL            <span class="comment">; E = character column (12..18)</span>
@@ -379,6 +384,9 @@ section:last-child { border-bottom: none; }
         <span class="keyword">ld</span>      a, 7
         <span class="keyword">out</span>     (254), a
 
+        <span class="keyword">ld</span>      iy, $5C3A               <span class="comment">; give the ROM its IY back</span>
+        <span class="keyword">ei</span>
+
 <span class="label">halt_loop</span>:
         <span class="keyword">halt</span>
         <span class="keyword">jr</span>      halt_loop
@@ -386,9 +394,9 @@ section:last-child { border-bottom: none; }
         <span class="directive">end</span>     start</code></pre>
 
       <h2 id="udg-running">Assembling and Running</h2>
-      <p>To try this with your own sprite: export it from the UDG Sprite Editor, place the resulting <code>.asm</code> file in the same folder as <code>udg_viewer.asm</code>, and edit the <code>include</code> line — currently <code>include "udg_7_x_3.asm"</code>, the name of the sprite bundled with this example — to match whatever filename your export was saved as. Everything else (<code>SPRITE_WIDTH</code>, <code>SPRITE_HEIGHT</code>, <code>SPRITE_CHARS</code> and every constant derived from them) is recalculated automatically by the assembler from your file&#x27;s contents. Then assemble and run it exactly as described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>:</p>
+      <p>To try this with your own sprite: export it from the UDG Sprite Editor, place the resulting <code>.asm</code> file in the same folder as <code>udg_viewer.asm</code>, and edit the <code>include</code> line — currently <code>include "udg_7_x_3.asm"</code>, the name of the sprite bundled with this example — to match whatever filename your export was saved as. Everything else (<code>SPRITE_WIDTH</code>, <code>SPRITE_HEIGHT</code>, <code>SPRITE_CHARS</code> and every constant derived from them) is recalculated automatically by the assembler from your file&#x27;s contents. Then assemble and run it:</p>
       <pre><code>pasmo --tapbas udg_viewer.asm udg_viewer.tap &amp;&amp; fuse --tape udg_viewer.tap --auto-load</code></pre>
-      <p>The <code>--tapbas</code> flag wraps the assembled machine code in a small BASIC loader so the resulting <code>.tap</code> auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and run the tape image immediately on startup. You should see the border flash red, the sprite appear centred on a black screen, and the border settle to white once drawing is complete.</p>
+      <p>The <code>--tapbas</code> flag wraps the assembled machine code in a small BASIC loader so the resulting <code>.tap</code> auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and run the tape image immediately on startup. You should see the sprite appear in the middle of the screen and the border turn white once drawing is complete (it is red only for an instant). The viewer does not clear the screen, so the loader&#x27;s <code>Bytes:</code> message stays above the sprite.</p>
     </section>
 
 

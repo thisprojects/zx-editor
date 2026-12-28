@@ -14,12 +14,12 @@ describe('UDGInstructionsModal', () => {
   describe('visibility', () => {
     it('renders when isOpen is true', () => {
       render(<UDGInstructionsModal isOpen={true} onClose={onClose} />);
-      expect(screen.getByRole('heading', { name: 'UDG Sprite Editor — How to Use' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'UDG Editor — How to Use' })).toBeInTheDocument();
     });
 
     it('does not render when isOpen is false', () => {
       render(<UDGInstructionsModal isOpen={false} onClose={onClose} />);
-      expect(screen.queryByRole('heading', { name: 'UDG Sprite Editor — How to Use' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'UDG Editor — How to Use' })).not.toBeInTheDocument();
     });
   });
 

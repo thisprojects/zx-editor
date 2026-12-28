@@ -87,4 +87,9 @@ describe('Home (landing page)', () => {
       expect(screen.getByRole('link', { name: 'UDG Editor' })).toBeInTheDocument();
     });
   });
+
+  it('has a card for the music editor, like the other editors', () => {
+    const card = screen.getByRole('heading', { name: 'Music Editor' }).closest('a');
+    expect(card).toHaveAttribute('href', '/music_editor');
+  });
 });

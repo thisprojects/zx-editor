@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { MusicInstrument, MusicPattern } from '@/types';
 import { IoPlay, IoStop } from 'react-icons/io5';
 import { UndoRedoButtons } from './UndoRedoButtons';
@@ -26,6 +27,7 @@ interface MusicToolbarContentProps {
   onLoad: () => void;
   onSave: () => void;
   onExportAsm: () => void;
+  onExportLibrary?: () => void;
 }
 
 export function MusicToolbarContent({
@@ -50,7 +52,11 @@ export function MusicToolbarContent({
   onLoad,
   onSave,
   onExportAsm,
+  onExportLibrary,
 }: MusicToolbarContentProps) {
+  // What is in the box while it is being typed in, so that a trailing comma stays there.
+  const [orderDraft, setOrderDraft] = useState<string | null>(null);
+
   return (
     <>
       {/* Playback */}
@@ -60,7 +66,7 @@ export function MusicToolbarContent({
           <button
             onClick={isPlaying ? onStop : onPlay}
             className={`flex-1 px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-              isPlaying ? 'bg-red-700 hover:bg-red-600' : 'bg-green-700 hover:bg-green-600'
+              isPlaying ? 'btn-secondary' : 'btn-primary'
             } text-white`}
           >
             {isPlaying ? <IoStop size={14} /> : <IoPlay size={14} />}
@@ -105,8 +111,10 @@ export function MusicToolbarContent({
         <div className="text-xs text-gray-400 mb-1">Order List</div>
         <input
           type="text"
-          value={orderList.join(',')}
+          value={orderDraft ?? orderList.join(',')}
+          onBlur={() => setOrderDraft(null)}
           onChange={(e) => {
+            setOrderDraft(e.target.value);
             const parsed = e.target.value
               .split(',')
               .map((v) => parseInt(v.trim(), 10))
@@ -124,7 +132,7 @@ export function MusicToolbarContent({
         <div className="text-xs text-gray-400 mb-1">Instruments ({instruments.length})</div>
         <button
           onClick={onManageInstruments}
-          className="w-full mt-1 px-2 py-1 rounded bg-blue-700 text-white hover:bg-blue-600 text-xs"
+          className="w-full mt-1 px-2 py-1 rounded btn-secondary text-xs"
         >
           Manage Instruments
         </button>
@@ -139,18 +147,27 @@ export function MusicToolbarContent({
       />
 
       {/* File */}
-      <div className="border border-gray-600 rounded p-2">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
-          <button onClick={onLoad} className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs">
+        <div className="toolbar-file-buttons">
+          <button onClick={onLoad} className="px-2 py-1 rounded btn-secondary text-xs">
             Load JSON
           </button>
-          <button onClick={onSave} className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs">
+          <button onClick={onSave} className="px-2 py-1 rounded btn-secondary text-xs">
             Save JSON
           </button>
-          <button onClick={onExportAsm} className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs">
+          <button onClick={onExportAsm} className="px-2 py-1 rounded btn-primary text-xs">
             Export ASM
           </button>
+          {onExportLibrary && (
+            <button
+              onClick={onExportLibrary}
+              title="Data and player only, to INCLUDE in a game"
+              className="px-2 py-1 rounded btn-secondary text-xs"
+            >
+              Export Library
+            </button>
+          )}
         </div>
       </div>
     </>

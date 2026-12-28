@@ -11,6 +11,7 @@ import { TILE_SIZES } from '@/constants';
 interface TileToolbarContentProps {
   tileSize: TileSize;
   onTileSizeChange: (size: TileSize) => void;
+  hasDrawing?: boolean; // there is work that a size change would lose
   currentTool: Tool;
   onSelectTool: (tool: Tool) => void;
   currentInk: number;
@@ -35,6 +36,7 @@ const TILE_SIZE_OPTIONS: TileSize[] = [8, 16, 24];
 export function TileToolbarContent({
   tileSize,
   onTileSizeChange,
+  hasDrawing = false,
   currentTool,
   onSelectTool,
   currentInk,
@@ -64,7 +66,10 @@ export function TileToolbarContent({
           {TILE_SIZE_OPTIONS.map((size) => (
             <button
               key={size}
-              onClick={() => onTileSizeChange(size)}
+              onClick={() => {
+                if (size === tileSize) return;
+                if (!hasDrawing || confirm('Changing tile size will clear the tile. Continue?')) onTileSizeChange(size);
+              }}
               className={`px-2 py-1 rounded text-xs ${
                 tileSize === size
                   ? 'bg-blue-600 text-white'
@@ -114,11 +119,6 @@ export function TileToolbarContent({
                   >
                     <BsPencilFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="tile-pencil"
-                    title="Pencil"
-                    description="Draw individual pixels. Click and drag to draw freehand lines in the selected colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -132,11 +132,6 @@ export function TileToolbarContent({
                   >
                     <TbLine size={16} />
                   </button>
-                  <InfoTooltip
-                    id="tile-line"
-                    title="Line"
-                    description="Draw straight lines. Click to set the start point, then click again to set the end point."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -150,11 +145,6 @@ export function TileToolbarContent({
                   >
                     <BsEraserFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="tile-rubber"
-                    title="Rubber"
-                    description="Erase pixels. Click and drag to remove ink pixels, leaving the paper colour visible."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -168,11 +158,6 @@ export function TileToolbarContent({
                   >
                     <BsPaintBucket size={16} />
                   </button>
-                  <InfoTooltip
-                    id="tile-bucket"
-                    title="Bucket Fill"
-                    description="Fill an area with the selected colour. Fills connected pixels of the same colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -186,11 +171,6 @@ export function TileToolbarContent({
                   >
                     <TbHandStop size={16} />
                   </button>
-                  <InfoTooltip
-                    id="tile-pan"
-                    title="Pan"
-                    description="Navigate the canvas. Click and drag to pan around. You can also right-click drag with any tool."
-                  />
                 </div>
               </div>
             </div>
@@ -210,7 +190,7 @@ export function TileToolbarContent({
                 <button
                   onClick={() => onBrightChange(!currentBright)}
                   className={`w-10 h-5 rounded-full relative transition-colors ${
-                    currentBright ? 'bg-yellow-500' : 'bg-gray-600'
+                    currentBright ? 'bg-blue-500' : 'bg-gray-600'
                   }`}
                   title="Toggle bright"
                 >
@@ -237,7 +217,7 @@ export function TileToolbarContent({
             <input
               type="range"
               min={5}
-              max={30}
+              max={48}
               value={pixelSize}
               onChange={(e) => onPixelSizeChange(parseInt(e.target.value))}
               className="w-full accent-blue-500 h-1"
@@ -256,30 +236,30 @@ export function TileToolbarContent({
       </div>
 
       {/* File operations */}
-      <div className="border border-gray-600 rounded p-2">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
+        <div className="toolbar-file-buttons">
           <button
             onClick={onLoad}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load
           </button>
           <button
             onClick={onSave}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Save
           </button>
           <button
             onClick={onExport}
-            className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs"
+            className="px-2 py-1 rounded btn-primary text-xs"
           >
             Export ASM
           </button>
           <button
             onClick={onClear}
-            className="px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear
           </button>

@@ -40,7 +40,6 @@ function createInstrument(id: string, name: string): MusicInstrument {
     name,
     volumeEnvelope: Array(DEFAULT_ENVELOPE_LENGTH).fill(15),
     loopStart: DEFAULT_ENVELOPE_LENGTH - 1,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
   };
@@ -67,7 +66,6 @@ export function useMusicSequencer() {
   const [cursorChannel, setCursorChannel] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playingRow, setPlayingRow] = useState<number | null>(null);
-  const [orderIndex, setOrderIndex] = useState(0);
 
   const ay = useRef<AYEmulator | null>(null);
   const playTimer = useRef<number | null>(null);
@@ -76,6 +74,10 @@ export function useMusicSequencer() {
     if (!ay.current) ay.current = new AYEmulator();
     return ay.current;
   }, []);
+
+  // Playback reads the tune through this, so that edits are heard while it plays.
+  const stateRef = useRef(state);
+  useEffect(() => { stateRef.current = state; }, [state]);
 
   const selectedPattern = state.patterns[selectedPatternIndex] ?? state.patterns[0];
 
@@ -169,7 +171,7 @@ export function useMusicSequencer() {
   const addInstrument = useCallback(() => {
     pushHistory();
     setState((prev) => {
-      const id = `i${prev.instruments.length}`;
+      const id = `i${Math.max(...prev.instruments.map((i) => Number(i.id.slice(1)) || 0)) + 1}`;
       const instrument = createInstrument(id, `Instrument ${prev.instruments.length}`);
       return { ...prev, instruments: [...prev.instruments, instrument] };
     });
@@ -177,15 +179,25 @@ export function useMusicSequencer() {
 
   const removeInstrument = useCallback(
     (index: number) => {
+      if (state.instruments.length <= 1) return;
+      // Instruments are referred to by position: notes follow their instrument up the list,
+      // and those that used the removed one take the one before it.
+      const moved = (i: number) => (i < index ? i : Math.max(0, i - 1));
       pushHistory();
-      setState((prev) => {
-        if (prev.instruments.length <= 1) return prev;
-        const instruments = prev.instruments.filter((_, i) => i !== index);
-        return { ...prev, instruments };
-      });
-      setEditingInstrumentIndex((prev) => Math.max(0, prev >= index ? prev - 1 : prev));
+      setState((prev) => ({
+        ...prev,
+        instruments: prev.instruments.filter((_, i) => i !== index),
+        patterns: prev.patterns.map((p) => ({
+          ...p,
+          cells: p.cells.map((channel) =>
+            channel.map((cell) => (cell.instrument == null ? cell : { ...cell, instrument: moved(cell.instrument) }))
+          ),
+        })),
+      }));
+      setChannelInstrumentState((prev) => prev.map(moved));
+      setEditingInstrumentIndex(moved);
     },
-    [pushHistory, setState]
+    [pushHistory, setState, state.instruments.length]
   );
 
   const updateInstrument = useCallback(
@@ -236,7 +248,6 @@ export function useMusicSequencer() {
       clearHistory();
       setState(data);
       setSelectedPatternIndex(0);
-      setOrderIndex(0);
     },
     [clearHistory, setState]
   );
@@ -247,10 +258,10 @@ export function useMusicSequencer() {
 
   const applyTick = useCallback(() => {
     const chip = getAy();
-    const { instruments } = state;
+    const { instruments } = stateRef.current;
     for (let ch = 0; ch < MUSIC_CHANNELS; ch++) {
       const cell = channelNote.current[ch];
-      const inst = cell?.instrument != null ? instruments[cell.instrument] : null;
+      const inst = cell ? instruments[cell.instrument ?? 0] : null;
       if (!cell || cell.note === null || cell.note === NOTE_OFF || !inst) {
         chip.setVolume(ch as 0 | 1 | 2, 0);
         continue;
@@ -261,9 +272,9 @@ export function useMusicSequencer() {
       const nextStep = envState.step + 1;
       envState.step = nextStep > lastStep ? Math.min(inst.loopStart, lastStep) : nextStep;
       const volume = cell.volume ?? level;
-      chip.setVolume(ch as 0 | 1 | 2, volume, inst.useToneEnvelope);
+      chip.setVolume(ch as 0 | 1 | 2, volume);
     }
-  }, [getAy, state]);
+  }, [getAy]);
 
   const playRow = useCallback(
     (pattern: MusicPattern, row: number) => {
@@ -277,7 +288,7 @@ export function useMusicSequencer() {
           channelEnvState.current[ch] = { step: 0 };
           const period = noteToPeriod(cell.note, cell.octave);
           chip.setTonePeriod(ch as 0 | 1 | 2, period);
-          const inst = cell.instrument != null ? state.instruments[cell.instrument] : null;
+          const inst = stateRef.current.instruments[cell.instrument ?? 0];
           toneOn[ch] = true;
           noiseOn[ch] = !!inst?.useNoise;
           if (inst?.useNoise) chip.setNoisePeriod(inst.noisePeriod);
@@ -285,12 +296,14 @@ export function useMusicSequencer() {
           channelNote.current[ch] = null;
         } else if (channelNote.current[ch]) {
           toneOn[ch] = true;
+          const held = channelNote.current[ch]!.instrument ?? 0;
+          noiseOn[ch] = !!stateRef.current.instruments[held]?.useNoise;
         }
       }
       chip.setMixer(buildMixer({ tone: toneOn, noise: noiseOn }));
       applyTick();
     },
-    [getAy, state, applyTick]
+    [getAy, applyTick]
   );
 
   const stop = useCallback(() => {
@@ -300,12 +313,15 @@ export function useMusicSequencer() {
       window.clearInterval(playTimer.current);
       playTimer.current = null;
     }
+    channelNote.current = [null, null, null];
     ay.current?.silence();
   }, []);
 
   const play = useCallback(async () => {
     const chip = getAy();
     await chip.resume();
+    if (playTimer.current) window.clearInterval(playTimer.current);
+    channelNote.current = [null, null, null];
     setIsPlaying(true);
     let row = 0;
     let order = 0;
@@ -313,13 +329,13 @@ export function useMusicSequencer() {
     const tickMs = 1000 / 50;
 
     const tickFn = () => {
+      const state = stateRef.current;
       const orderList = state.orderList.length ? state.orderList : [0];
       const patternIndex = orderList[order % orderList.length];
       const pattern = state.patterns[patternIndex] ?? state.patterns[0];
       if (tick === 0) {
         playRow(pattern, row);
         setPlayingRow(row);
-        setOrderIndex(order % orderList.length);
       } else {
         applyTick();
       }
@@ -335,7 +351,7 @@ export function useMusicSequencer() {
     };
 
     playTimer.current = window.setInterval(tickFn, tickMs);
-  }, [getAy, playRow, applyTick, state]);
+  }, [getAy, playRow, applyTick]);
 
   useEffect(() => () => {
     if (playTimer.current) window.clearInterval(playTimer.current);
@@ -362,7 +378,6 @@ export function useMusicSequencer() {
     setCursorChannel,
     isPlaying,
     playingRow,
-    orderIndex,
     play,
     stop,
     setCell,

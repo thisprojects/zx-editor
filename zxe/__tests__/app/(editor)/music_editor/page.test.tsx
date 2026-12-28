@@ -19,7 +19,6 @@ function makeInstrument(): MusicInstrument {
     name: 'Lead',
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
   };

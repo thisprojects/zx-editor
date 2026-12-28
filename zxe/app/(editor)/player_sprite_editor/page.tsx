@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useFitScale } from '@/hooks/useFitScale';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useSoftwareSpriteDrawing } from '@/hooks/useSoftwareSpriteDrawing';
 import { useSoftwareSpriteProject } from '@/hooks/useSoftwareSpriteProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -15,19 +17,15 @@ export default function PlayerSpriteEditorPage() {
   const [fileName, setFileName] = useState('player');
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'export' | null>(null);
-  const [pixelSize, setPixelSize] = useState(DEFAULT_SOFTWARE_SPRITE_PIXEL_SIZE);
   const [toolbarOpen, setToolbarOpen] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowPlayerSpriteInstructions());
-  }, []);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowPlayerSpriteInstructions);
 
   const drawing = useSoftwareSpriteDrawing();
+  const [pixelSize, setPixelSize] = useFitScale(drawing.spriteWidth, drawing.spriteHeight, 32, DEFAULT_SOFTWARE_SPRITE_PIXEL_SIZE);
 
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useSoftwareSpriteProject({
+  const { projectInputRef, ...project } = useSoftwareSpriteProject({
     spriteWidth: drawing.spriteWidth,
     spriteHeight: drawing.spriteHeight,
     frames: drawing.frames,
@@ -136,7 +134,7 @@ export default function PlayerSpriteEditorPage() {
 
       {/* Hidden file input */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
@@ -146,7 +144,7 @@ export default function PlayerSpriteEditorPage() {
       {/* Main Canvas Area */}
       <div
         className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
         <PlayerSpriteCanvas

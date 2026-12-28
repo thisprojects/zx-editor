@@ -21,7 +21,6 @@ function makeInstrument(id: string, name: string): MusicInstrument {
     name,
     volumeEnvelope: Array(16).fill(15),
     loopStart: 15,
-    useToneEnvelope: false,
     useNoise: false,
     noisePeriod: 8,
   };
@@ -90,7 +89,7 @@ describe('MusicPatternCanvas', () => {
     render(<MusicPatternCanvas {...props} />);
     const targetCell = screen.getByText('C4').closest('td')!;
     expect(targetCell).toHaveTextContent('..');
-    expect(targetCell.querySelector('.text-purple-400')).toHaveTextContent('.');
+    expect(targetCell.querySelectorAll('.text-gray-600')[1]).toHaveTextContent('.');
   });
 
   it('calls onSetCursor when a cell is clicked', () => {
@@ -409,7 +408,6 @@ describe('MusicPatternCanvas', () => {
       render(<MusicPatternCanvas {...props} />);
       fireEvent.click(screen.getByText('---').closest('td')!);
       const popover = screen.getByText('Edit Cell').closest('div[class*="bg-gray-800"]')!;
-      const octSelect = popover.querySelector('label span')!.closest('label')!.querySelector('select')!;
       const allSelects = Array.from(popover.querySelectorAll('select'));
       // octave, instrument, volume, effect selects should all be disabled (all except note)
       const [, octave, instrument, volume, effect] = allSelects;

@@ -1,6 +1,6 @@
 import { useRef, useCallback } from 'react';
 import { TileSize, TileData, ScreenData, LevelProjectData, TileProjectData } from '@/types';
-import { LEVEL_GRID_SIZES, TILE_SIZES } from '@/constants';
+import { LEVEL_GRID_SIZES } from '@/constants';
 import { exportLevelASM } from '@/utils/export';
 
 interface UseLevelProjectProps {
@@ -53,7 +53,7 @@ export function useLevelProject({
   }, [tileSize, tileLibrary, screens, currentScreenIndex, fileName]);
 
   // Export as ASM
-  const handleExportASM = useCallback(() => {
+  const handleExportASM = useCallback((dataOnly: boolean = false) => {
     // Check if there's anything to export
     if (tileLibrary.length === 0) {
       alert('No tiles in library - load some tiles first!');
@@ -69,7 +69,7 @@ export function useLevelProject({
       return;
     }
 
-    exportLevelASM({ tileSize, tileLibrary, screens, fileName });
+    exportLevelASM({ ...(dataOnly && { dataOnly }), tileSize, tileLibrary, screens, fileName });
   }, [tileSize, tileLibrary, screens, fileName]);
 
   // Load project file
@@ -103,7 +103,7 @@ export function useLevelProject({
         const gridSize = LEVEL_GRID_SIZES[loadedTileSize];
         const validatedScreens = project.screens.map((screen, idx) => ({
           name: screen.name || `Screen ${idx + 1}`,
-          map: screen.map.map((row, rowIdx) => {
+          map: screen.map.map((row) => {
             // Ensure row has correct number of columns
             const newRow = Array(gridSize.cols).fill(null);
             for (let col = 0; col < Math.min(row.length, gridSize.cols); col++) {

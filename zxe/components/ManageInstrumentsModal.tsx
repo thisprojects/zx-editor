@@ -60,7 +60,6 @@ export function ManageInstrumentsModal({
             name: data.name ?? 'Loaded',
             volumeEnvelope: data.volumeEnvelope ?? [15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             loopStart: data.loopStart ?? 15,
-            useToneEnvelope: data.useToneEnvelope ?? false,
             useNoise: data.useNoise ?? false,
             noisePeriod: data.noisePeriod ?? 0,
           });

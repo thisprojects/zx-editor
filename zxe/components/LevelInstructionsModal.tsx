@@ -22,7 +22,7 @@ export function LevelInstructionsModal({ isOpen, onClose }: LevelInstructionsMod
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-gray-700">
           <h2 className="text-xl font-bold text-white">Level Editor — How to Use</h2>
@@ -52,14 +52,15 @@ export function LevelInstructionsModal({ isOpen, onClose }: LevelInstructionsMod
             <p>
               Tiles must be created in the <strong className="text-white">Tile Editor</strong> and saved
               as <code className="bg-gray-700 px-1 rounded">.json</code> files before you can use them
-              here. Use <strong className="text-white">Load Tile</strong> in the toolbar to import them
+              here. Use <strong className="text-white">Add</strong> in the Tile Library panel to import them
               into your level&apos;s tile library.
             </p>
             <p className="mt-2">
               All tiles in a level must share the same size —{' '}
               <strong className="text-white">8×8</strong>, <strong className="text-white">16×16</strong>,
               or <strong className="text-white">24×24</strong> pixels. Set the tile size before loading
-              tiles; changing it later will clear the library.
+              tiles; changing it later clears the library
+              and all screens.
             </p>
           </section>
 
@@ -67,7 +68,7 @@ export function LevelInstructionsModal({ isOpen, onClose }: LevelInstructionsMod
             <h3 className="text-base font-semibold text-white mb-2">Placing Tiles</h3>
             <p>
               Select a tile from the library panel, then click or drag on the canvas to place it.
-              Right-click a cell to clear it. Toggle the grid overlay to see tile boundaries clearly
+              Right-click a cell to clear it, and drag with the middle button to move around. Toggle the grid overlay to see tile boundaries clearly
               as you work.
             </p>
           </section>
@@ -79,7 +80,13 @@ export function LevelInstructionsModal({ isOpen, onClose }: LevelInstructionsMod
               <code className="bg-gray-700 px-1 rounded">.asm</code> file containing all tile pixel and
               attribute data, screen maps (one byte per tile slot), lookup tables, and draw routines.
               Your Z80 program can call <code className="bg-gray-700 px-1 rounded">load_screen</code> with
-              a screen index to render any screen from the level data.
+              the screen number in A to render any screen from the level data.
+            </p>
+            <p className="mt-2">
+              <a href="/level_examples.html" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">
+                See the Level ASM example
+              </a>
+              {' '}— a complete program that shows the exported file on screen.
             </p>
           </section>
 

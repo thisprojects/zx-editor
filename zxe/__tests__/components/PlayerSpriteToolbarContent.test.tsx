@@ -468,12 +468,12 @@ describe('PlayerSpriteToolbarContent', () => {
   });
 
   describe('bright toggle', () => {
-    it('should show yellow background when currentBright is true', () => {
+    it('should show blue background when currentBright is true', () => {
       const props = createDefaultProps();
       props.currentBright = true;
       renderWithProvider(<PlayerSpriteToolbarContent {...props} />);
       const toggle = screen.getByTitle('Toggle bright');
-      expect(toggle).toHaveClass('bg-yellow-500');
+      expect(toggle).toHaveClass('bg-blue-500');
     });
 
     it('should show gray background when currentBright is false', () => {
@@ -833,14 +833,14 @@ describe('PlayerSpriteToolbarContent', () => {
       expect(props.onLoadBackgroundImage).not.toHaveBeenCalled();
     });
 
-    it('should show Adjust toggle with orange background when backgroundAdjustMode is true', () => {
+    it('should show Adjust toggle with blue background when backgroundAdjustMode is true', () => {
       const props = createDefaultProps();
       props.backgroundImage = createMockImage();
       props.backgroundEnabled = true;
       props.backgroundAdjustMode = true;
       renderWithProvider(<PlayerSpriteToolbarContent {...props} />);
       const adjustToggle = screen.getByTitle('Enable to drag and scale the background image');
-      expect(adjustToggle).toHaveClass('bg-orange-500');
+      expect(adjustToggle).toHaveClass('bg-blue-500');
     });
 
     it('should disable Load Image and background controls when isPlaying', () => {
@@ -939,8 +939,13 @@ describe('PlayerSpriteToolbarContent', () => {
     it('should call onClearAll when Clear All clicked', () => {
       const props = createDefaultProps();
       renderWithProvider(<PlayerSpriteToolbarContent {...props} />);
+      const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+      fireEvent.click(screen.getByText('Clear All'));
+      expect(props.onClearAll).not.toHaveBeenCalled();
+      confirm.mockReturnValue(true);
       fireEvent.click(screen.getByText('Clear All'));
       expect(props.onClearAll).toHaveBeenCalled();
+      confirm.mockRestore();
     });
 
     it('should disable Load, Clear Frame, and Clear All when isPlaying', () => {

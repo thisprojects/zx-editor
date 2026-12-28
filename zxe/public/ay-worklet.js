@@ -21,7 +21,7 @@ class ToneGenerator {
   setPeriod(period) {
     this.period = Math.max(1, period);
   }
-  // Advance by `cycles` AY clock cycles (already /16 — see process()).
+  // Called every 8 chip clocks: a full wave is then 16 x period clocks, as on the AY.
   step() {
     this.counter++;
     if (this.counter >= this.period) {
@@ -123,12 +123,6 @@ class AYProcessor extends AudioWorkletProcessor {
   handleMessage(msg) {
     if (msg.type === 'write') {
       this.writeRegister(msg.reg, msg.value);
-    } else if (msg.type === 'reset') {
-      this.tones.forEach((t) => { t.period = 1; t.counter = 0; t.output = 1; });
-      this.noise.period = 1;
-      this.mixer = 0;
-      this.volumes = [0, 0, 0];
-      this.useEnvelope = [false, false, false];
     }
   }
 
@@ -160,12 +154,14 @@ class AYProcessor extends AudioWorkletProcessor {
       this.cycleAccumulator -= wholeCycles;
 
       for (let c = 0; c < wholeCycles; c++) {
-        // Tone/noise/envelope generators run at clock/16.
-        if ((this._subCycle = (this._subCycle || 0) + 1) >= 16) {
-          this._subCycle = 0;
+        // Tones flip at clock/8; noise and envelope run at clock/16.
+        this._subCycle = ((this._subCycle || 0) + 1) % 16;
+        if (this._subCycle % 8 === 0) {
           this.tones[0].step();
           this.tones[1].step();
           this.tones[2].step();
+        }
+        if (this._subCycle === 0) {
           this.noise.step();
           this.envelope.tick();
         }

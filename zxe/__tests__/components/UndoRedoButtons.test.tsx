@@ -81,7 +81,7 @@ describe('UndoRedoButtons component', () => {
     it('should have disabled styling when canUndo is false', () => {
       render(<UndoRedoButtons {...defaultProps} canUndo={false} />);
       const undoButton = screen.getByTitle('Undo (Ctrl+Z)');
-      expect(undoButton).toHaveClass('bg-gray-800', 'text-gray-500', 'cursor-not-allowed');
+      expect(undoButton).toHaveClass('bg-gray-700/50', 'text-gray-500', 'cursor-not-allowed');
     });
 
     it('should call onUndo when clicked and enabled', () => {
@@ -121,7 +121,7 @@ describe('UndoRedoButtons component', () => {
     it('should have disabled styling when canRedo is false', () => {
       render(<UndoRedoButtons {...defaultProps} canRedo={false} />);
       const redoButton = screen.getByTitle('Redo (Ctrl+Y)');
-      expect(redoButton).toHaveClass('bg-gray-800', 'text-gray-500', 'cursor-not-allowed');
+      expect(redoButton).toHaveClass('bg-gray-700/50', 'text-gray-500', 'cursor-not-allowed');
     });
 
     it('should call onRedo when clicked and enabled', () => {
@@ -221,7 +221,7 @@ describe('UndoRedoButtons component', () => {
       expect(undoButton).toHaveClass('bg-gray-700');
 
       rerender(<UndoRedoButtons {...defaultProps} canUndo={false} />);
-      expect(undoButton).toHaveClass('bg-gray-800');
+      expect(undoButton).toHaveClass('bg-gray-700/50');
     });
 
     it('should update button styling when canRedo changes', () => {
@@ -230,7 +230,7 @@ describe('UndoRedoButtons component', () => {
       expect(redoButton).toHaveClass('bg-gray-700');
 
       rerender(<UndoRedoButtons {...defaultProps} canRedo={false} />);
-      expect(redoButton).toHaveClass('bg-gray-800');
+      expect(redoButton).toHaveClass('bg-gray-700/50');
     });
   });
 

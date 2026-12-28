@@ -300,9 +300,9 @@ export function TileCanvas({
   };
 
   return (
-    <div className="p-4 h-screen flex flex-col">
+    <div className="h-[calc(100vh-40px)] flex flex-col">
       {/* Canvas */}
-      <div ref={containerRef} className="flex-1 bg-gray-800 rounded-lg p-4 overflow-auto flex items-center justify-center">
+      <div ref={containerRef} className="flex-1 bg-gray-950 p-4 overflow-auto flex items-center justify-center">
         <div className="flex flex-col items-center">
           <div
             style={{
@@ -325,7 +325,7 @@ export function TileCanvas({
           <div className="mt-2 text-sm text-gray-400 text-center">
             <p>{getStatusMessage()}</p>
             <p className="text-xs mt-1">{getTileInfo()}</p>
-            <p className="text-xs text-gray-500 mt-1">Right-click drag to pan • Scroll to zoom</p>
+            <p className="text-xs text-gray-400 mt-1">Right-click drag to pan • Scroll to zoom</p>
           </div>
         </div>
       </div>

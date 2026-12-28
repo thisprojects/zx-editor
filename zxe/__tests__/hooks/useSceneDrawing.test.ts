@@ -38,7 +38,6 @@ describe('useSceneDrawing hook', () => {
 
       expect(result.current.currentTool).toBe('pencil');
       expect(result.current.currentInk).toBe(7);
-      expect(result.current.currentPaper).toBe(0);
       expect(result.current.currentBright).toBe(false);
     });
 
@@ -453,15 +452,6 @@ describe('useSceneDrawing hook', () => {
       expect(result.current.currentInk).toBe(5);
     });
 
-    it('should set current paper', () => {
-      const { result } = renderHook(() => useSceneDrawing());
-
-      act(() => {
-        result.current.setCurrentPaper(3);
-      });
-
-      expect(result.current.currentPaper).toBe(3);
-    });
 
     it('should set current bright', () => {
       const { result } = renderHook(() => useSceneDrawing());

@@ -24,7 +24,7 @@ export function TileInstructionsModal({ isOpen, onClose }: TileInstructionsModal
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
       <div className="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-gray-700">
           <h2 className="text-xl font-bold text-white">Tile Editor — How to Use</h2>
@@ -92,8 +92,14 @@ export function TileInstructionsModal({ isOpen, onClose }: TileInstructionsModal
               <strong className="text-white">Export ASM</strong> produces a{' '}
               <code className="bg-gray-700 px-1 rounded">.asm</code> file with the tile&apos;s pixel and
               attribute data as <code className="bg-gray-700 px-1 rounded">defb</code> bytes, along with
-              helper routines for printing and colouring the tile on screen. Use this tile data directly
-              or load it into the Level Editor to build a full game screen.
+              helper routines for printing and colouring the tile on screen. To build game screens,
+              press Save and add the saved .json file in the Level Editor.
+            </p>
+            <p className="mt-2">
+              <a href="/tile_examples.html" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:text-blue-300 underline">
+                See the Tile ASM example
+              </a>
+              {' '}— a complete program that shows the exported file on screen.
             </p>
           </section>
 

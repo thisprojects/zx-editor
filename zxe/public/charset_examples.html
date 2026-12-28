@@ -169,7 +169,10 @@ section:last-child { border-bottom: none; }
         <li><a href="/asm_examples.html">UDG</a></li>
         <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
         <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
         <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
       </ul>
     </div>
   </aside>
@@ -184,14 +187,14 @@ section:last-child { border-bottom: none; }
 
     <section id="introduction">
       <p>The Charset Editor lets you redesign the ZX Spectrum&#x27;s 96-character font (ASCII 32-127) and export it as a raw <code>.chr</code> file — 8 bytes per character, 768 bytes in total. <code>charset_viewer.asm</code> is a minimal companion program that <code>incbin</code>s that exported file and stamps every character of the new font directly onto the screen, writing pixel bytes <strong>directly into screen memory</strong> — no ROM calls, so it works identically on a 48K or 128K machine regardless of which ROM is paged in.</p>
-      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load — exactly the workflow described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>.</p>
+      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load.</p>
     </section>
 
     <section id="charset-example">
       <h1>Charset: Displaying an Exported Font</h1>
       <a href="#" class="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">[Back to top]</a>
 
-      <p>Unlike the UDG and Player Sprite editors, the Charset Editor&#x27;s most useful export format is <code>.chr</code> — a compact binary blob with no header, just 768 raw pixel bytes (96 characters x 8 bytes each), in ASCII order starting at character 32 (space). The viewer pulls this data in with <code>incbin</code>, which embeds the file&#x27;s bytes verbatim at assembly time.</p>
+      <p>Unlike the UDG and Player Sprite editors, the Charset Editor exports no <code>.asm</code> file. Its export format is <code>.chr</code> — a compact binary blob with no header, just 768 raw pixel bytes (96 characters x 8 bytes each), in ASCII order starting at character 32 (space). The viewer pulls this data in with <code>incbin</code>, which embeds the file&#x27;s bytes verbatim at assembly time.</p>
 
       <h2 id="charset-loading">Loading the Font Data</h2>
       <p>The 768 bytes from the <code>.chr</code> file are first copied into a RAM buffer with <code>ldir</code>. This isn&#x27;t strictly necessary for this demo — the viewer could read straight from the <code>incbin</code>'d data — but it mirrors how a real program would work: copying the font into RAM is the first step toward pointing the ZX Spectrum&#x27;s <code>CHARS</code> system variable (<code>23606/23607</code>) at it, so your custom font replaces the system font for every subsequent <code>print</code>.</p>
@@ -265,7 +268,7 @@ section:last-child { border-bottom: none; }
 
       <h2 id="charset-source">Source: charset_viewer.asm</h2>
       <p>This is the complete viewer. The <code>incbin "myfont.chr"</code> line at the bottom names the exported <code>.chr</code> file it expects to find alongside it.</p>
-      <p class="bold-text">You will need to rename <code>myfont.chr</code> in the <code>incbin</code> line to match whatever filename your own exported charset was saved as — and remember, this example only works with a <strong>CHR</strong> export from the Charset Editor (the binary 768-byte font), not an ASM export.</p>
+      <p class="bold-text">You will need to rename <code>myfont.chr</code> in the <code>incbin</code> line to match whatever filename your own exported charset was saved as — and remember, this example only works with a <strong>CHR</strong> export from the Charset Editor (the binary 768-byte font).</p>
       <pre><code><span class="comment">; charset_viewer.asm</span>
 <span class="comment">;</span>
 <span class="comment">; Displays a custom ZX Spectrum character set from a .chr file.</span>
@@ -370,7 +373,7 @@ section:last-child { border-bottom: none; }
         <span class="directive">end</span>     start</code></pre>
 
       <h2 id="charset-running">Assembling and Running</h2>
-      <p>To try this with your own font: in the Charset Editor, design your characters and use <strong>Export CHR</strong> — this example only works with the binary <code>.chr</code> export, not the ASM export, since <code>charset_viewer.asm</code> uses <code>incbin</code> to pull in raw bytes directly. Save the <code>.chr</code> file in the same folder as <code>charset_viewer.asm</code> and edit the <code>incbin</code> line — currently <code>incbin "myfont.chr"</code> — to match whatever filename your export was saved as. Then assemble and run it exactly as described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>:</p>
+      <p>To try this with your own font: in the Charset Editor, design your characters and use <strong>Export CHR</strong> — this example only works with the binary <code>.chr</code> export, since <code>charset_viewer.asm</code> uses <code>incbin</code> to pull in raw bytes directly. Save the <code>.chr</code> file in the same folder as <code>charset_viewer.asm</code> and edit the <code>incbin</code> line — currently <code>incbin "myfont.chr"</code> — to match whatever filename your export was saved as. Then assemble and run it:</p>
       <pre><code>pasmo --tapbas charset_viewer.asm charset_viewer.tap &amp;&amp; fuse --tape charset_viewer.tap --auto-load</code></pre>
       <p>The <code>--tapbas</code> flag wraps the assembled machine code in a small BASIC loader so the resulting <code>.tap</code> auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and run the tape image immediately on startup. You should see the border flash red, your custom font fill the top three rows of a white screen, and the border settle to white once drawing is complete.</p>
     </section>

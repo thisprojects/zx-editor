@@ -15,8 +15,6 @@ interface MusicPatternCanvasProps {
   cursorChannel: number;
   playingRow: number | null;
   onSetCursor: (channel: number, row: number) => void;
-  onEnterNote: (channel: number, row: number, note: NoteName, octaveOverride?: number) => void;
-  onEnterNoteOff: (channel: number, row: number) => void;
   onClearCell: (channel: number, row: number) => void;
   onSetCell: (channel: number, row: number, update: Partial<MusicCell>) => void;
 }
@@ -132,7 +130,7 @@ function EditPopover({ cell, instruments, x, y, onChange, onClose }: EditPopover
             value={cell.instrument ?? ''}
             onChange={(e) => onChange({ instrument: e.target.value === '' ? null : Number(e.target.value) })}
           >
-            <option value="">.. (default)</option>
+            <option value="">.. (default: 0)</option>
             {instruments.map((inst, i) => (
               <option key={inst.id} value={i}>{i}: {inst.name}</option>
             ))}
@@ -238,7 +236,7 @@ export function MusicPatternCanvas({
 
   return (
     <>
-      <div ref={scrollRef} className="font-mono text-sm bg-gray-900 border border-gray-700 rounded overflow-auto max-h-[600px]">
+      <div ref={scrollRef} className="font-mono text-sm bg-gray-900 border border-gray-700 rounded overflow-auto max-h-[calc(100vh-140px)]">
         <table className="w-full border-collapse">
           <thead className="sticky top-0 bg-gray-800 z-20">
             <tr>
@@ -310,8 +308,8 @@ export function MusicPatternCanvas({
                       }`}
                     >
                       <span className={cell.note ? 'text-green-400' : 'text-gray-600'}>{note}</span>{' '}
-                      <span className="text-yellow-400">{inst}</span>{' '}
-                      <span className="text-purple-400">{vol}</span>
+                      <span className={cell.instrument != null ? 'text-yellow-400' : 'text-gray-600'}>{inst}</span>{' '}
+                      <span className={cell.volume != null ? 'text-purple-400' : 'text-gray-600'}>{vol}</span>
                     </td>
                   );
                 })}

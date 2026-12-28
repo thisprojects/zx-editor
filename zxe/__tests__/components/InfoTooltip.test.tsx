@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { InfoTooltip, InfoTooltipProvider } from '@/components/InfoTooltip';
 
 // Helper to render InfoTooltip with provider

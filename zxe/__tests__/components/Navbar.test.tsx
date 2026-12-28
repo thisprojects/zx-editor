@@ -148,7 +148,6 @@ describe('Navbar', () => {
       mockUsePathname.mockReturnValue('/sprite_editor');
       render(<Navbar />);
 
-      expect(screen.queryByText('Z80 Assembly Introduction')).not.toBeInTheDocument();
       expect(screen.queryByText('ASM Example: UDG')).not.toBeInTheDocument();
       expect(screen.queryByText('ASM Example: Player Sprite')).not.toBeInTheDocument();
     });
@@ -159,7 +158,6 @@ describe('Navbar', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
 
-      expect(screen.getByText('Z80 Assembly Introduction')).toBeInTheDocument();
       expect(screen.getByText('ASM Example: UDG')).toBeInTheDocument();
       expect(screen.getByText('ASM Example: Player Sprite')).toBeInTheDocument();
     });
@@ -172,17 +170,16 @@ describe('Navbar', () => {
       fireEvent.click(button);
       fireEvent.click(button);
 
-      expect(screen.queryByText('Z80 Assembly Introduction')).not.toBeInTheDocument();
+      expect(screen.queryByText('ASM Example: UDG')).not.toBeInTheDocument();
     });
 
-    it('should link to the z80 book with correct href', () => {
+    it('does not offer the retired assembly guide', () => {
       mockUsePathname.mockReturnValue('/sprite_editor');
       render(<Navbar />);
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
 
-      const link = screen.getByRole('link', { name: 'Z80 Assembly Introduction' });
-      expect(link).toHaveAttribute('href', '/z80_book.html');
+      expect(screen.queryByRole('link', { name: /assembly introduction/i })).not.toBeInTheDocument();
     });
 
     it('should link to the UDG ASM example with correct href', () => {
@@ -229,7 +226,7 @@ describe('Navbar', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
 
-      for (const name of ['Z80 Assembly Introduction', 'ASM Example: UDG', 'ASM Example: Player Sprite']) {
+      for (const name of ['ASM Example: UDG', 'ASM Example: Player Sprite']) {
         expect(screen.getByRole('link', { name })).toHaveAttribute('target', '_blank');
         expect(screen.getByRole('link', { name })).toHaveAttribute('rel', 'noopener noreferrer');
       }
@@ -240,9 +237,9 @@ describe('Navbar', () => {
       render(<Navbar />);
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
-      fireEvent.click(screen.getByText('Z80 Assembly Introduction'));
+      fireEvent.click(screen.getByText('ASM Example: UDG'));
 
-      expect(screen.queryByText('Z80 Assembly Introduction')).not.toBeInTheDocument();
+      expect(screen.queryByText('ASM Example: UDG')).not.toBeInTheDocument();
     });
 
     it('should close the dropdown when the UDG example link is clicked', () => {
@@ -270,11 +267,11 @@ describe('Navbar', () => {
       render(<Navbar />);
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
-      expect(screen.getByText('Z80 Assembly Introduction')).toBeInTheDocument();
+      expect(screen.getByText('ASM Example: UDG')).toBeInTheDocument();
 
       fireEvent.mouseDown(document.body);
 
-      expect(screen.queryByText('Z80 Assembly Introduction')).not.toBeInTheDocument();
+      expect(screen.queryByText('ASM Example: UDG')).not.toBeInTheDocument();
     });
 
     it('should not close the dropdown when clicking inside it', () => {
@@ -282,9 +279,9 @@ describe('Navbar', () => {
       render(<Navbar />);
 
       fireEvent.click(screen.getByRole('button', { name: /documentation/i }));
-      fireEvent.mouseDown(screen.getByText('Z80 Assembly Introduction'));
+      fireEvent.mouseDown(screen.getByText('ASM Example: UDG'));
 
-      expect(screen.getByText('Z80 Assembly Introduction')).toBeInTheDocument();
+      expect(screen.getByText('ASM Example: UDG')).toBeInTheDocument();
     });
   });
 

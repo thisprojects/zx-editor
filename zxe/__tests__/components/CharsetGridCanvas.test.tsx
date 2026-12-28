@@ -164,8 +164,8 @@ describe('CharsetGridCanvas', () => {
       // All chars empty; char 0 selected so char 1 is unselected+empty
       render(<CharsetGridCanvas {...defaultProps()} selectedChar={0} />);
 
-      // Empty unselected char uses 'rgba(200, 200, 200, 0.25)'
-      expect(fillStyles).toContain('rgba(200, 200, 200, 0.25)');
+      // Empty unselected char uses 'rgba(209, 213, 219, 0.6)'
+      expect(fillStyles).toContain('rgba(209, 213, 219, 0.6)');
     });
 
     it('uses transparent light-blue ROM-font colour for selected empty char', () => {

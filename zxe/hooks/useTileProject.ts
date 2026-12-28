@@ -1,6 +1,6 @@
 import { useRef, useCallback } from 'react';
 import { Attribute, TileSize, TileProjectData } from '@/types';
-import { CHAR_SIZE, TILE_SIZES } from '@/constants';
+import { TILE_SIZES } from '@/constants';
 import { exportTileASM } from '@/utils/export';
 
 interface UseTileProjectProps {
@@ -46,7 +46,7 @@ export function useTileProject({
   }, [tileSize, pixels, attributes, fileName]);
 
   // Export as ASM
-  const handleExportASM = useCallback(() => {
+  const handleExportASM = useCallback((dataOnly: boolean = false) => {
     // Check if there's anything to export
     const hasContent = pixels.some(row => row.some(pixel => pixel));
     const hasNonDefaultAttrs = attributes.some(row =>
@@ -58,7 +58,7 @@ export function useTileProject({
       return;
     }
 
-    exportTileASM({ tileSize, pixels, attributes, fileName });
+    exportTileASM({ ...(dataOnly && { dataOnly }), tileSize, pixels, attributes, fileName });
   }, [tileSize, pixels, attributes, fileName]);
 
   // Load project file

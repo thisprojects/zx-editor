@@ -72,10 +72,12 @@ th { color: var(--heading); }
 </head>
 <body>
 
+<p>Examples: <a href="/asm_examples.html">UDG</a> · <a href="/player_sprite_examples.html">Player Sprite</a> · <a href="/scene_examples.html">Scene</a> · <a href="/tile_examples.html">Tile</a> · <a href="/level_examples.html">Level</a> · <a href="/charset_examples.html">Charset</a></p>
+
 <div class="title-block">
   <h1>AY-3-8912 Music Export</h1>
   <div class="subtitle">Playing a tracker song exported from the Music Editor on real Z80 hardware</div>
-  <div class="assembler">pasmo --tapbas music.asm music.tap &nbsp;|&nbsp; fuse music.tap</div>
+  <div class="assembler">pasmo --tapbas music.asm music.tap &nbsp;|&nbsp; fuse --machine 128 music.tap</div>
 </div>
 
 <section>
@@ -93,36 +95,57 @@ th { color: var(--heading); }
   <li>A complete player routine: <code>music_init</code> and <code>music_tick</code>.</li>
 </ul>
 <p>
-  The note/instrument/volume columns are fully played back. The effect and per-instrument noise columns
-  are exported for reference but not interpreted by the reference player — extend <code>music_tick</code>
-  if you want arpeggio/slide/noise support in your own player.
+  The note, instrument and volume columns and each instrument's noise setting are played. The effect
+  columns are exported for reference only.
 </p>
 </section>
 
 <section>
 <h2>Wiring it into your program</h2>
 <p>
-  The exported file is already a runnable program on its own (entry point <code>start</code>, assembled
-  at <code>$8000</code>, runnable via <code>RANDOMIZE USR 32768</code>). To use it inside a bigger game or
-  demo instead, drop the <code>start</code>/<code>halt_loop</code> block and call the two player entry
-  points directly from your own main loop:
+  <strong>Export ASM</strong> gives a runnable program (entry point <code>start</code>, at <code>$8000</code>).
+  To use a tune inside a game, use <strong>Export Library</strong> instead: it has no <code>ORG</code>,
+  main loop or <code>END</code>. Include it after your own code:
 </p>
-<pre><code>        include "music.asm"
-
-        org     $8000
-my_start:
+<pre><code>        org     $8000
+start:
         call    music_init      ; once, at program start
 my_loop:
         halt                    ; wait for 50Hz vsync
         call    music_tick      ; advance playback by one frame
         ; ... your game code ...
         jr      my_loop
+
+        include "music_lib.asm"
+        end     start
 </code></pre>
 <p>
-  <code>music_tick</code> only ever writes to the AY's own registers (via <code>$FFFD</code>/<code>$BFFD</code>
-  on the 128K) — it doesn't touch the screen, stack depth beyond a few pushes, or any system variables, so
-  it's safe to call once per frame alongside your own rendering and game logic.
+  <code>music_tick</code> changes <code>AF</code>, <code>BC</code>, <code>DE</code>, <code>HL</code> and
+  <code>IX</code>. It does not touch the screen or system variables.
 </p>
+</section>
+
+<section>
+<h2>Sound effects while the tune plays</h2>
+<p>
+  Borrow a channel, write its registers with <code>ay_write</code> (A = register, E = value), then give
+  it back. The tune keeps time and picks the channel up again.
+</p>
+<pre><code>        ld      a,2             ; channel C
+        call    music_lend
+        ld      a,2
+        ld      e,2             ; 1 = tone, 2 = noise, 3 = both
+        call    music_sfx_mixer
+        ld      a,6             ; noise pitch
+        ld      e,20
+        call    ay_write
+        ld      a,10            ; channel C volume
+        ld      e,15
+        call    ay_write
+        ; ... some frames later ...
+        ld      a,2
+        call    music_return
+</code></pre>
 </section>
 
 <section>
@@ -139,15 +162,9 @@ my_loop:
 <section>
 <h2>Assembling and running</h2>
 <pre><code>pasmo --tapbas music.asm music.tap
-fuse music.tap</code></pre>
+fuse --machine 128 music.tap</code></pre>
 <p>
-  In Fuse, type <code>RANDOMIZE USR 32768</code> and press Enter once the tape has loaded to start
-  playback (or use <code>fuse --auto-load music.tap</code> to skip straight to running it).
-</p>
-<p>
-  See <code>examples/music/music_player_demo.asm</code> in this repository for a complete hand-written
-  reference track using the same data layout and player routine described above.
-</p>
+  The tune starts by itself once the tape has loaded. <code>--machine 128</code> matters: Fuse starts as a 48K, which has no AY chip and stays silent.</p>
 </section>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "31d70ea878fb4c659fb6ffb3b6c60279"}'></script><!-- End Cloudflare Web Analytics -->

@@ -64,7 +64,7 @@ export function CharsetGridCanvas({ chars, selectedChar, onSelectChar }: Charset
           }
         }
       } else {
-        ctx.fillStyle = selected ? 'rgba(191, 219, 254, 0.35)' : 'rgba(200, 200, 200, 0.25)';
+        ctx.fillStyle = selected ? 'rgba(191, 219, 254, 0.35)' : 'rgba(209, 213, 219, 0.6)';
         const romOffset = ci * 8;
         for (let py = 0; py < 8; py++) {
           const byte = ZX_ROM_FONT[romOffset + py];

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useCharsetDrawing } from '@/hooks/useCharsetDrawing';
 import { useCharsetProject } from '@/hooks/useCharsetProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -15,18 +16,14 @@ import { CHARSET_COUNT } from '@/constants';
 export default function CharsetEditorPage() {
   const [fileName, setFileName] = useState('charset');
   const [toolbarOpen, setToolbarOpen] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowCharsetInstructions);
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'exportChr' | null>(null);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowCharsetInstructions());
-  }, []);
 
   const drawing = useCharsetDrawing();
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useCharsetProject({
+  const { chrInputRef, projectInputRef, ...project } = useCharsetProject({
     chars: drawing.chars,
     fileName,
     setFileName,
@@ -94,14 +91,14 @@ export default function CharsetEditorPage() {
 
       {/* Hidden file inputs */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
         className="hidden"
       />
       <input
-        ref={project.chrInputRef}
+        ref={chrInputRef}
         type="file"
         accept=".chr"
         onChange={project.loadChr}
@@ -110,11 +107,11 @@ export default function CharsetEditorPage() {
 
       {/* Main content */}
       <div
-        className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+        className={`min-h-[calc(100vh-40px)] bg-gray-950 transition-all duration-300 ${
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
-        <div className="p-6 flex flex-col gap-6">
+        <div className="p-6 flex flex-col items-center gap-6">
 
           {/* Character overview grid */}
           <div>
@@ -131,7 +128,7 @@ export default function CharsetEditorPage() {
           {/* Pixel editor */}
           <div>
             <div className="text-sm text-gray-400 mb-2">
-              Editing #{drawing.selectedChar} · ASCII {ascii}{glyph} · scroll to zoom
+              Editing #{drawing.selectedChar} · ASCII {ascii}{glyph}
             </div>
             <CharsetPixelCanvas
               pixels={selectedPixels}
@@ -149,8 +146,8 @@ export default function CharsetEditorPage() {
               onSetLinePreview={drawing.setLinePreview}
               onPixelSizeChange={drawing.setPixelSize}
             />
-            <div className="text-xs text-gray-500 mt-2">
-              Right-click: cancelled · Scroll: zoom in/out
+            <div className="text-xs text-gray-400 mt-2">
+              Scroll to zoom
             </div>
           </div>
 

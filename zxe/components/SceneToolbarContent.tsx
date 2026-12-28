@@ -130,11 +130,6 @@ export function SceneToolbarContent({
                   >
                     <BsPencilFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="scene-pencil"
-                    title="Pencil"
-                    description="Draw individual pixels. Click and drag to draw freehand lines in the selected colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -148,11 +143,6 @@ export function SceneToolbarContent({
                   >
                     <TbLine size={16} />
                   </button>
-                  <InfoTooltip
-                    id="scene-line"
-                    title="Line"
-                    description="Draw straight lines. Click to set the start point, then click again to set the end point."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -166,11 +156,6 @@ export function SceneToolbarContent({
                   >
                     <BsEraserFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="scene-rubber"
-                    title="Rubber"
-                    description="Erase pixels. Click and drag to remove ink pixels, leaving the paper colour visible."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -184,11 +169,6 @@ export function SceneToolbarContent({
                   >
                     <BsPaintBucket size={16} />
                   </button>
-                  <InfoTooltip
-                    id="scene-bucket"
-                    title="Bucket Fill"
-                    description="Fill an area with the selected colour. Fills connected pixels of the same colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -202,11 +182,6 @@ export function SceneToolbarContent({
                   >
                     <TbHandStop size={16} />
                   </button>
-                  <InfoTooltip
-                    id="scene-pan"
-                    title="Pan"
-                    description="Navigate the canvas. Click and drag to pan around. You can also right-click drag with any tool."
-                  />
                 </div>
               </div>
             </div>
@@ -226,7 +201,7 @@ export function SceneToolbarContent({
                 <button
                   onClick={() => onBrightChange(!currentBright)}
                   className={`w-10 h-5 rounded-full relative transition-colors ${
-                    currentBright ? 'bg-yellow-500' : 'bg-gray-600'
+                    currentBright ? 'bg-blue-500' : 'bg-gray-600'
                   }`}
                   title="Toggle bright"
                 >
@@ -306,7 +281,7 @@ export function SceneToolbarContent({
         />
         <button
           onClick={() => backgroundInputRef.current?.click()}
-          className="w-full px-2 py-1 rounded bg-purple-700 text-white hover:bg-purple-600 text-xs mb-1"
+          className="w-full px-2 py-1 rounded btn-secondary text-xs mb-1"
         >
           Load Image
         </button>
@@ -317,7 +292,7 @@ export function SceneToolbarContent({
               <button
                 onClick={() => onBackgroundEnabledChange(!backgroundEnabled)}
                 className={`w-10 h-5 rounded-full relative transition-colors ${
-                  backgroundEnabled ? 'bg-purple-500' : 'bg-gray-600'
+                  backgroundEnabled ? 'bg-blue-500' : 'bg-gray-600'
                 }`}
               >
                 <div
@@ -334,7 +309,7 @@ export function SceneToolbarContent({
                   <button
                     onClick={() => onBackgroundAdjustModeChange(!backgroundAdjustMode)}
                     className={`w-10 h-5 rounded-full relative transition-colors ${
-                      backgroundAdjustMode ? 'bg-orange-500' : 'bg-gray-600'
+                      backgroundAdjustMode ? 'bg-blue-500' : 'bg-gray-600'
                     }`}
                     title="Enable to drag and scale the background image"
                   >
@@ -384,36 +359,36 @@ export function SceneToolbarContent({
       </div>
 
       {/* File operations */}
-      <div className="border border-gray-600 rounded p-2 mt-4">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
+        <div className="toolbar-file-buttons">
           <button
             onClick={onLoad}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load
           </button>
           <button
             onClick={onSave}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Save
           </button>
           <button
             onClick={onLoadSCR}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load SCR
           </button>
           <button
             onClick={onExportSCR}
-            className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs"
+            className="px-2 py-1 rounded btn-primary text-xs"
           >
             Export SCR
           </button>
           <button
             onClick={onClear}
-            className="px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear
           </button>

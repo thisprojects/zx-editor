@@ -11,7 +11,7 @@ const editors = [
     details: [
       'Each UDG is an 8×8 pixel sprite with its own ink and paper colour.',
       'Canvas holds up to 21 cells (the hardware limit).',
-      'Exports as Z80 assembly with pixel data, attribute data, and load routines.',
+      'Exports pixel data, attribute data and size constants as Z80 assembly.',
     ],
   },
   {
@@ -71,7 +71,19 @@ const editors = [
     details: [
       'Click any character in the overview grid to edit its 8×8 pixel shape.',
       'Pixel shape only — ink and paper are applied at runtime by your program.',
-      'Exports as a compact .chr binary or readable DEFB assembly source.',
+      'Exports as a compact .chr binary, 768 bytes for the whole font.',
+    ],
+  },
+  {
+    href: '/music_editor',
+    label: 'Music Editor',
+    badge: 'MUS',
+    badgeColor: 'bg-pink-500',
+    summary: 'Write three-channel tunes for the AY sound chip of the 128K Spectrum in a tracker.',
+    details: [
+      'Type notes on your keyboard into patterns, then set the order they play in.',
+      'Shape instruments with volume envelopes and noise.',
+      'Exports a player with your tune, or a library with sound effects for a game.',
     ],
   },
 ];
@@ -80,18 +92,18 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-900 text-white">
       <Navbar />
-      <main className="max-w-5xl mx-auto px-6 pt-24 pb-16">
+      <main className="max-w-6xl mx-auto px-6 pt-24 pb-16">
         <div className="mb-14 text-center">
           <h1 className="text-4xl font-bold tracking-tight mb-4">
             ZX Spectrum Graphics Editor
           </h1>
           <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-            A browser-based suite for authoring ZX Spectrum graphics and exporting
+            A browser-based suite for authoring ZX Spectrum graphics and music, and exporting
             ready-to-use Z80 assembly. Pick an editor below to get started.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {editors.map((ed) => (
             <Link
               key={ed.href}

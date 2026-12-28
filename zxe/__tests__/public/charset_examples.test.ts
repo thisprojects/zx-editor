@@ -17,8 +17,8 @@ describe('charset_examples.html', () => {
       expect(html).toMatch(/Charset Editor lets you redesign/);
     });
 
-    it('links back to the Z80 Assembly Introduction', () => {
-      expect(html).toContain('href="/z80_book.html"');
+    it('does not link to the retired assembly guide', () => {
+      expect(html).not.toContain('z80_book');
     });
 
     it('has a charset example section', () => {
@@ -68,7 +68,7 @@ describe('charset_examples.html', () => {
   describe('CHR vs ASM export guidance', () => {
     it('tells the reader to use Export CHR, not Export ASM', () => {
       expect(html).toMatch(/use <strong>Export CHR<\/strong>/);
-      expect(html).toMatch(/not the ASM export/);
+      expect(html).toMatch(/exports no <code>\.asm<\/code> file/);
     });
 
     it('explains the viewer uses incbin for raw bytes', () => {

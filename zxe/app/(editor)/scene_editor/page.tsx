@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useFitScale } from '@/hooks/useFitScale';
+import { useInstructions } from '@/hooks/useInstructions';
 import { useSceneDrawing } from '@/hooks/useSceneDrawing';
 import { useSceneProject } from '@/hooks/useSceneProject';
 import { useUndoRedoShortcuts } from '@/hooks/useUndoRedoShortcuts';
@@ -15,20 +17,16 @@ export default function SceneEditorPage() {
   const [fileName, setFileName] = useState('screen');
   const [showModal, setShowModal] = useState(false);
   const [modalAction, setModalAction] = useState<'save' | 'exportScr' | null>(null);
-  const [pixelSize, setPixelSize] = useState(DEFAULT_SCREEN_PIXEL_SIZE);
   const [toolbarOpen, setToolbarOpen] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
-  const [showInstructions, setShowInstructions] = useState(false);
-
-  useEffect(() => {
-    setShowInstructions(shouldShowSceneInstructions());
-  }, []);
+  const [showInstructions, setShowInstructions] = useInstructions(shouldShowSceneInstructions);
 
   const drawing = useSceneDrawing();
+  const [pixelSize, setPixelSize] = useFitScale(256, 192, 5, DEFAULT_SCREEN_PIXEL_SIZE);
 
   useUndoRedoShortcuts({ onUndo: drawing.undo, onRedo: drawing.redo });
 
-  const project = useSceneProject({
+  const { projectInputRef, scrInputRef, ...project } = useSceneProject({
     pixels: drawing.pixels,
     attributes: drawing.attributes,
     fileName,
@@ -102,14 +100,14 @@ export default function SceneEditorPage() {
 
       {/* Hidden file inputs */}
       <input
-        ref={project.projectInputRef}
+        ref={projectInputRef}
         type="file"
         accept=".json"
         onChange={project.loadProject}
         className="hidden"
       />
       <input
-        ref={project.scrInputRef}
+        ref={scrInputRef}
         type="file"
         accept=".scr"
         onChange={project.loadSCR}
@@ -119,7 +117,7 @@ export default function SceneEditorPage() {
       {/* Main Canvas Area */}
       <div
         className={`min-h-screen transition-all duration-300 ${
-          toolbarOpen ? 'ml-[220px]' : 'ml-0'
+          toolbarOpen ? 'ml-[264px]' : 'ml-0'
         }`}
       >
         <SceneCanvas

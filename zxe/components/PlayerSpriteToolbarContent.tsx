@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { Tool, SoftwareSpriteWidth, SoftwareSpriteHeight, SoftwareSpriteFrame, SoftwareSpriteExportOptions, MaskInterleaving } from '@/types';
+import { Tool, SoftwareSpriteWidth, SoftwareSpriteHeight, SoftwareSpriteFrame, SoftwareSpriteExportOptions } from '@/types';
 import { BsPencilFill, BsEraserFill, BsPaintBucket, BsPlayFill, BsPauseFill, BsStopFill, BsPlusLg, BsTrash, BsFiles } from 'react-icons/bs';
 import { TbLine, TbHandStop } from 'react-icons/tb';
 import { ColorPicker } from './ColorPicker';
@@ -157,8 +157,10 @@ export function PlayerSpriteToolbarContent({
 
   const handleSizeChange = (sizeKey: SpriteSizeOption) => {
     const config = SOFTWARE_SPRITE_SIZES[sizeKey];
-    if (config) {
-      const [w, h] = sizeKey.split('x').map(Number);
+    const [w, h] = sizeKey.split('x').map(Number);
+    if (config && (w !== spriteWidth || h !== spriteHeight)) {
+      const drawn = frames.length > 1 || frames.some((f) => f.pixels.some((row) => row.some(Boolean)));
+      if (drawn && !confirm('Changing sprite size will clear all frames, and cannot be undone. Continue?')) return;
       onSizeChange(w as SoftwareSpriteWidth, h as SoftwareSpriteHeight);
     }
   };
@@ -224,11 +226,6 @@ export function PlayerSpriteToolbarContent({
                   >
                     <BsPencilFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="player-pencil"
-                    title="Pencil"
-                    description="Draw individual pixels. Click and drag to draw freehand lines in the selected colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -243,11 +240,6 @@ export function PlayerSpriteToolbarContent({
                   >
                     <TbLine size={16} />
                   </button>
-                  <InfoTooltip
-                    id="player-line"
-                    title="Line"
-                    description="Draw straight lines. Click to set the start point, then click again to set the end point."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -262,11 +254,6 @@ export function PlayerSpriteToolbarContent({
                   >
                     <BsEraserFill size={16} />
                   </button>
-                  <InfoTooltip
-                    id="player-rubber"
-                    title="Rubber"
-                    description="Erase pixels. Click and drag to remove ink pixels, leaving the paper colour visible."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -281,11 +268,6 @@ export function PlayerSpriteToolbarContent({
                   >
                     <BsPaintBucket size={16} />
                   </button>
-                  <InfoTooltip
-                    id="player-bucket"
-                    title="Bucket Fill"
-                    description="Fill an area with the selected colour. Fills connected pixels of the same colour."
-                  />
                 </div>
                 <div className="flex items-center gap-1">
                   <button
@@ -300,11 +282,6 @@ export function PlayerSpriteToolbarContent({
                   >
                     <TbHandStop size={16} />
                   </button>
-                  <InfoTooltip
-                    id="player-pan"
-                    title="Pan"
-                    description="Navigate the canvas. Click and drag to pan around. You can also right-click drag with any tool."
-                  />
                 </div>
               </div>
             </div>
@@ -323,7 +300,7 @@ export function PlayerSpriteToolbarContent({
                 <button
                   onClick={() => onBrightChange(!currentBright)}
                   className={`w-10 h-5 rounded-full relative transition-colors ${
-                    currentBright ? 'bg-yellow-500' : 'bg-gray-600'
+                    currentBright ? 'bg-blue-500' : 'bg-gray-600'
                   }`}
                   title="Toggle bright"
                 >
@@ -350,7 +327,7 @@ export function PlayerSpriteToolbarContent({
             <input
               type="range"
               min={5}
-              max={25}
+              max={32}
               value={pixelSize}
               onChange={(e) => onPixelSizeChange(parseInt(e.target.value))}
               className="w-full accent-blue-500 h-1"
@@ -411,7 +388,7 @@ export function PlayerSpriteToolbarContent({
           <button
             onClick={onAddFrame}
             disabled={isPlaying || frames.length >= MAX_ANIMATION_FRAMES}
-            className="flex-1 px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs disabled:opacity-50 flex items-center justify-center gap-1"
+            className="flex-1 px-2 py-1 rounded btn-secondary text-xs disabled:opacity-50 flex items-center justify-center gap-1"
             title="Add new frame"
           >
             <BsPlusLg size={12} />
@@ -419,7 +396,7 @@ export function PlayerSpriteToolbarContent({
           <button
             onClick={onDuplicateFrame}
             disabled={isPlaying || frames.length >= MAX_ANIMATION_FRAMES}
-            className="flex-1 px-2 py-1 rounded bg-blue-700 text-white hover:bg-blue-600 text-xs disabled:opacity-50 flex items-center justify-center gap-1"
+            className="flex-1 px-2 py-1 rounded btn-secondary text-xs disabled:opacity-50 flex items-center justify-center gap-1"
             title="Duplicate frame"
           >
             <BsFiles size={12} />
@@ -427,7 +404,7 @@ export function PlayerSpriteToolbarContent({
           <button
             onClick={onDeleteFrame}
             disabled={isPlaying || frames.length <= 1}
-            className="flex-1 px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs disabled:opacity-50 flex items-center justify-center gap-1"
+            className="flex-1 px-2 py-1 rounded btn-danger text-xs disabled:opacity-50 flex items-center justify-center gap-1"
             title="Delete frame"
           >
             <BsTrash size={12} />
@@ -453,8 +430,8 @@ export function PlayerSpriteToolbarContent({
             disabled={frames.length < 2}
             className={`flex-1 p-2 rounded ${
               isPlaying
-                ? 'bg-yellow-600 text-white hover:bg-yellow-500'
-                : 'bg-green-700 text-white hover:bg-green-600'
+                ? 'btn-primary'
+                : 'btn-secondary'
             } disabled:opacity-50`}
             title={isPlaying ? 'Pause' : 'Play'}
           >
@@ -463,7 +440,7 @@ export function PlayerSpriteToolbarContent({
           <button
             onClick={onStopPlayback}
             disabled={!isPlaying}
-            className="flex-1 p-2 rounded bg-red-700 text-white hover:bg-red-600 disabled:opacity-50"
+            className="flex-1 p-2 rounded btn-danger disabled:opacity-50"
             title="Stop"
           >
             <BsStopFill size={16} />
@@ -516,7 +493,7 @@ export function PlayerSpriteToolbarContent({
             onClick={() => onOnionSkinChange(!onionSkinEnabled)}
             disabled={isPlaying}
             className={`w-10 h-5 rounded-full relative transition-colors ${
-              onionSkinEnabled ? 'bg-purple-500' : 'bg-gray-600'
+              onionSkinEnabled ? 'bg-blue-500' : 'bg-gray-600'
             } disabled:opacity-50`}
           >
             <div
@@ -563,7 +540,7 @@ export function PlayerSpriteToolbarContent({
         <button
           onClick={() => backgroundInputRef.current?.click()}
           disabled={isPlaying}
-          className="w-full px-2 py-1 rounded bg-purple-700 text-white hover:bg-purple-600 text-xs mb-1 disabled:opacity-50"
+          className="w-full px-2 py-1 rounded btn-secondary text-xs mb-1 disabled:opacity-50"
         >
           Load Image
         </button>
@@ -575,7 +552,7 @@ export function PlayerSpriteToolbarContent({
                 onClick={() => onBackgroundEnabledChange(!backgroundEnabled)}
                 disabled={isPlaying}
                 className={`w-10 h-5 rounded-full relative transition-colors ${
-                  backgroundEnabled ? 'bg-purple-500' : 'bg-gray-600'
+                  backgroundEnabled ? 'bg-blue-500' : 'bg-gray-600'
                 } disabled:opacity-50`}
               >
                 <div
@@ -593,7 +570,7 @@ export function PlayerSpriteToolbarContent({
                     onClick={() => onBackgroundAdjustModeChange(!backgroundAdjustMode)}
                     disabled={isPlaying}
                     className={`w-10 h-5 rounded-full relative transition-colors ${
-                      backgroundAdjustMode ? 'bg-orange-500' : 'bg-gray-600'
+                      backgroundAdjustMode ? 'bg-blue-500' : 'bg-gray-600'
                     } disabled:opacity-50`}
                     title="Enable to drag and scale the background image"
                   >
@@ -756,39 +733,41 @@ export function PlayerSpriteToolbarContent({
       </div>
 
       {/* File operations */}
-      <div className="border border-gray-600 rounded p-2">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
+        <div className="toolbar-file-buttons">
           <button
             onClick={onLoad}
             disabled={isPlaying}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs disabled:opacity-50"
+            className="px-2 py-1 rounded btn-secondary text-xs disabled:opacity-50"
           >
             Load
           </button>
           <button
             onClick={onSave}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Save
           </button>
           <button
             onClick={onExport}
-            className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs"
+            className="px-2 py-1 rounded btn-primary text-xs"
           >
             Export ASM
           </button>
           <button
             onClick={onClearFrame}
             disabled={isPlaying}
-            className="px-2 py-1 rounded bg-orange-700 text-white hover:bg-orange-600 text-xs disabled:opacity-50"
+            className="px-2 py-1 rounded btn-danger text-xs disabled:opacity-50"
           >
             Clear Frame
           </button>
           <button
-            onClick={onClearAll}
+            onClick={() => {
+              if (confirm('Clear all frames?')) onClearAll();
+            }}
             disabled={isPlaying}
-            className="px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs disabled:opacity-50"
+            className="px-2 py-1 rounded btn-danger text-xs disabled:opacity-50"
           >
             Clear All
           </button>

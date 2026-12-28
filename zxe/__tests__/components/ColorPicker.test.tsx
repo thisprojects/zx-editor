@@ -46,10 +46,10 @@ describe('ColorPicker component', () => {
     it('should not highlight unselected colours', () => {
       render(<ColorPicker {...defaultProps} selectedIndex={3} />);
       const buttons = screen.getAllByRole('button');
-      expect(buttons[0]).toHaveClass('border-gray-600');
-      expect(buttons[1]).toHaveClass('border-gray-600');
-      expect(buttons[2]).toHaveClass('border-gray-600');
-      expect(buttons[4]).toHaveClass('border-gray-600');
+      expect(buttons[0]).toHaveClass('border-gray-500');
+      expect(buttons[1]).toHaveClass('border-gray-500');
+      expect(buttons[2]).toHaveClass('border-gray-500');
+      expect(buttons[4]).toHaveClass('border-gray-500');
     });
   });
 
@@ -127,7 +127,7 @@ describe('ColorPicker component', () => {
       expect(buttons[0]).toHaveClass('border-white');
 
       rerender(<ColorPicker {...defaultProps} selectedIndex={5} />);
-      expect(buttons[0]).toHaveClass('border-gray-600');
+      expect(buttons[0]).toHaveClass('border-gray-500');
       expect(buttons[5]).toHaveClass('border-white');
     });
   });

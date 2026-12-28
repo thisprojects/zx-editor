@@ -8,6 +8,8 @@ interface FileNameModalProps {
   onConfirm: () => void;
   onCancel: () => void;
   docsLink?: { href: string; description: string };
+  dataOnly?: boolean;
+  onDataOnlyChange?: (dataOnly: boolean) => void;
 }
 
 export function FileNameModal({
@@ -18,6 +20,8 @@ export function FileNameModal({
   onConfirm,
   onCancel,
   docsLink,
+  dataOnly = false,
+  onDataOnlyChange,
 }: FileNameModalProps) {
   if (!isOpen) return null;
 
@@ -26,7 +30,7 @@ export function FileNameModal({
   const confirmLabel = action === 'save' ? 'Save' : action === 'exportScr' ? 'Export SCR' : action === 'exportChr' ? 'Export CHR' : 'Export ASM';
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
       <div className="bg-gray-800 rounded-lg p-6 w-[28rem] shadow-xl">
         <h2 className="text-xl font-bold mb-4">{title}</h2>
         <div className="mb-4">
@@ -48,6 +52,20 @@ export function FileNameModal({
             </span>
           </div>
         </div>
+        {action === 'export' && onDataOnlyChange && (
+          <label className="flex items-start gap-2 mb-4 text-sm text-gray-400">
+            <input
+              type="checkbox"
+              checked={dataOnly}
+              onChange={(e) => onDataOnlyChange(e.target.checked)}
+              className="mt-1"
+            />
+            <span>
+              Data only: no routines, and labels start with the filename, so several exports fit in one
+              program. The saved name ends in <code>_data.asm</code>.
+            </span>
+          </label>
+        )}
         {(action === 'export' || action === 'exportScr' || action === 'exportChr') && docsLink && (
           <p className="mb-4 text-sm text-gray-400">
             <a

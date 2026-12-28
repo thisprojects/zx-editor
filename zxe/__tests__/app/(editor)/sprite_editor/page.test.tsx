@@ -79,26 +79,26 @@ describe('Sprite Editor page', () => {
     it('shows instructions modal when localStorage key is not set', () => {
       localStorage.clear();
       render(<SpriteEditorPage />);
-      expect(screen.getByRole('heading', { name: 'UDG Sprite Editor — How to Use' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'UDG Editor — How to Use' })).toBeInTheDocument();
     });
 
     it('does not show instructions modal when localStorage key is set', () => {
       render(<SpriteEditorPage />);
-      expect(screen.queryByRole('heading', { name: 'UDG Sprite Editor — How to Use' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'UDG Editor — How to Use' })).not.toBeInTheDocument();
     });
 
     it('closes instructions modal when Got it is clicked', () => {
       localStorage.clear();
       render(<SpriteEditorPage />);
       fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
-      expect(screen.queryByRole('heading', { name: 'UDG Sprite Editor — How to Use' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'UDG Editor — How to Use' })).not.toBeInTheDocument();
     });
   });
 
   describe('rendering', () => {
     it('should render the page', () => {
       render(<SpriteEditorPage />);
-      expect(screen.getByText('Sprite Editor')).toBeInTheDocument();
+      expect(screen.getByText('UDG Editor')).toBeInTheDocument();
     });
 
     it('should render the toolbar', () => {
@@ -125,7 +125,7 @@ describe('Sprite Editor page', () => {
       render(<SpriteEditorPage />);
 
       // Toolbar should be open by default
-      expect(screen.getByText('Sprite Editor')).toBeInTheDocument();
+      expect(screen.getByText('UDG Editor')).toBeInTheDocument();
 
       // Close the toolbar
       fireEvent.click(screen.getByTitle('Close toolbar'));
@@ -144,7 +144,7 @@ describe('Sprite Editor page', () => {
       fireEvent.click(screen.getByTitle('Open toolbar'));
 
       // Toolbar content should be visible
-      expect(screen.getByText('Sprite Editor')).toBeInTheDocument();
+      expect(screen.getByText('UDG Editor')).toBeInTheDocument();
     });
   });
 
@@ -198,7 +198,7 @@ describe('Sprite Editor page', () => {
     it('should have correct margin when toolbar is open', () => {
       render(<SpriteEditorPage />);
       const mainArea = document.querySelector('.min-h-screen.transition-all');
-      expect(mainArea).toHaveClass('ml-[220px]');
+      expect(mainArea).toHaveClass('ml-[264px]');
     });
 
     it('should have no margin when toolbar is closed', () => {
@@ -238,7 +238,7 @@ describe('Sprite Editor page', () => {
     it('should have toolbar open by default', () => {
       render(<SpriteEditorPage />);
       // When toolbar is open, we can see the title
-      expect(screen.getByText('Sprite Editor')).toBeInTheDocument();
+      expect(screen.getByText('UDG Editor')).toBeInTheDocument();
       // And we shouldn't see the open button
       expect(screen.queryByTitle('Open toolbar')).not.toBeInTheDocument();
     });

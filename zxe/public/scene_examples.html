@@ -169,7 +169,10 @@ section:last-child { border-bottom: none; }
         <li><a href="/asm_examples.html">UDG</a></li>
         <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
         <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
         <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
       </ul>
     </div>
   </aside>
@@ -185,7 +188,7 @@ section:last-child { border-bottom: none; }
     <section id="introduction">
       <p>The Scene Editor's <strong>Export SCR</strong> button saves your drawing as a 6912-byte <code>.scr</code> file — the standard ZX Spectrum screen format used by emulators and snapshot tools. The first 6144 bytes are the pixel bitmap (the display file) and the final 768 bytes are the attribute data (ink, paper, bright and flash for each 8x8 cell).</p>
       <p>To show a <code>.scr</code> file on real (or emulated) hardware, you need to get those 6912 bytes into screen memory at <code>$4000</code>-<code>$5AFF</code>. This example shows the simplest way to do that with <code>INCBIN</code>.</p>
-      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load — exactly the workflow described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>.</p>
+      <p class="bold-text">This example is written for Pasmo with the --tapbas flag, producing a .tap file that auto-runs in an emulator such as Fuse with --auto-load.</p>
     </section>
 
     <section id="scene-example">
@@ -195,7 +198,7 @@ section:last-child { border-bottom: none; }
       <h2 id="scene-incbin">Embedding the .scr File with INCBIN</h2>
       <p><code>INCBIN</code> (supported by Pasmo, NASM, z80asm and most modern Z80 assemblers) pulls a binary file's raw bytes directly into the assembled output at the point it appears, with a label pointing at the start of those bytes:</p>
       <pre><code><span class="label">screen_data</span>:
-        <span class="directive">incbin</span>  <span class="string">"myscreen.scr"</span>   <span class="comment">; embeds all 6912 bytes</span></code></pre>
+        <span class="directive">incbin</span>  <span class="string">"screen.scr"</span>   <span class="comment">; embeds all 6912 bytes</span></code></pre>
       <p>This is by far the simplest way to bundle exported scene data with your program — there's no parsing required, just a label marking where the bytes begin.</p>
 
       <h2 id="scene-copy">Copying to Screen Memory</h2>
@@ -211,7 +214,7 @@ section:last-child { border-bottom: none; }
       <p><code>screen_data + 6144</code> skips past the pixel bitmap to the start of the attribute bytes within the embedded file — the same split the Scene Editor uses when it writes the <code>.scr</code> file. Once both <code>ldir</code>s complete, the screen updates immediately because we've written directly into the memory the ULA reads from to generate the display — no further drawing instructions are needed.</p>
 
       <h2 id="scene-source">Source: scene_viewer.asm</h2>
-      <p>Here is the complete viewer. It expects a file named <code>myscreen.scr</code> in the same folder — the name the Scene Editor's <strong>Export SCR</strong> dialog suggests by default, though you can rename it to anything as long as the <code>incbin</code> line below matches:</p>
+      <p>Here is the complete viewer. It expects a file named <code>screen.scr</code> in the same folder — the name the Scene Editor's <strong>Export SCR</strong> dialog suggests by default, though you can rename it to anything as long as the <code>incbin</code> line below matches:</p>
       <pre><code><span class="comment">; scene_viewer.asm</span>
 <span class="comment">;</span>
 <span class="comment">; Loads a 6912-byte .scr file (exported by the ZX Spectrum Scene Editor)</span>
@@ -237,12 +240,12 @@ section:last-child { border-bottom: none; }
         <span class="keyword">jr</span>      halt_loop
 
 <span class="label">screen_data</span>:
-        <span class="directive">incbin</span>  <span class="string">"myscreen.scr"</span>
+        <span class="directive">incbin</span>  <span class="string">"screen.scr"</span>
 
         <span class="directive">end</span>     start</code></pre>
 
       <h2 id="scene-running">Assembling and Running</h2>
-      <p>To try this with your own scene: export it from the Scene Editor as <code>myscreen.scr</code> (or edit the <code>incbin</code> line to match whatever filename you chose), place it in the same folder as <code>scene_viewer.asm</code>, then assemble and run it as described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>:</p>
+      <p>To try this with your own scene: export it from the Scene Editor as <code>screen.scr</code> (or edit the <code>incbin</code> line to match whatever filename you chose), place it in the same folder as <code>scene_viewer.asm</code>, then assemble and run it:</p>
       <pre><code>pasmo --tapbas scene_viewer.asm scene_viewer.tap &amp;&amp; fuse --tape scene_viewer.tap --auto-load</code></pre>
       <p>The <code>--tapbas</code> flag wraps the assembled machine code in a small BASIC loader so the resulting <code>.tap</code> auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and run the tape image immediately on startup. Your scene should appear full-screen as soon as the program runs.</p>
     </section>

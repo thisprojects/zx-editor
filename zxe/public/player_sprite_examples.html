@@ -169,7 +169,10 @@ section:last-child { border-bottom: none; }
         <li><a href="/asm_examples.html">UDG</a></li>
         <li><a href="/player_sprite_examples.html">Player Sprite</a></li>
         <li><a href="/scene_examples.html">Scene</a></li>
+        <li><a href="/tile_examples.html">Tile</a></li>
+        <li><a href="/level_examples.html">Level</a></li>
         <li><a href="/charset_examples.html">Charset</a></li>
+        <li><a href="/music_examples.html">Music</a></li>
       </ul>
     </div>
   </aside>
@@ -183,7 +186,7 @@ section:last-child { border-bottom: none; }
     </div>
 
     <section id="introduction">
-      <p>This example pairs the exported <code>mr_soft_sprite.asm</code> data file with a short demo program that bounces the sprite across the screen on real Z80 hardware. See also the <a href="/asm_examples.html">UDG ASM Example</a> and the <a href="/z80_book.html">Z80 Assembly Introduction</a> for the assembly workflow used here.</p>
+      <p>This example pairs the exported <code>mr_soft_sprite.asm</code> data file with a short demo program that bounces the sprite across the screen on real Z80 hardware. See also the <a href="/asm_examples.html">UDG ASM Example</a>.</p>
     </section>
 
     <section id="player-example">
@@ -193,6 +196,7 @@ section:last-child { border-bottom: none; }
       <p>The Player Sprite Editor exports a sprite as a set of labelled <code>defb</code> blocks &mdash; one block per animation frame and per pre-shift level &mdash; together with address lookup tables and an attribute record. <code>mr_soft_demo.asm</code> is a companion program that <code>include</code>s that exported file and animates the sprite across the middle of the screen: it bounces left and right at 50&nbsp;Hz, cycles through five walk-cycle frames, and uses interleaved mask/sprite bytes to composite the character over the background without leaving a black rectangle behind it.</p>
 
       <h2 id="player-exported">The Exported Data: mr_soft_sprite.asm</h2>
+      <p>To get a file like this from your own sprite, turn on <strong>Lookup Table</strong> under Export Options before exporting: it is off to begin with, and the demo will not assemble without it. Leave Pre-shifts and Mask on, with the mask interleaved. The label prefix comes from the file name.</p>
       <p>The sprite bundled with this example is 16&times;24 pixels (2&times;3 character cells), has 5 animation frames, and is pre-shifted at all 8 sub-character positions (pixel offsets 0&ndash;7). Label names follow the convention <code>mr_soft_frameN_shiftM</code>: <em>N</em> is the animation frame (0&ndash;4), <em>M</em> is the pixel shift (0&ndash;7).</p>
       <p><strong class="bold-text">Mask format is interleaved:</strong> each sprite byte is immediately preceded by its mask byte, giving the in-memory sequence <code>mask, sprite, mask, sprite, &hellip;</code>. A single advancing <code>IX</code> pointer consumes both values without maintaining a separate mask pointer.</p>
       <p>The byte layout differs between shift 0 and shifts 1&ndash;7, because only a shifted sprite spills into a third screen character column:</p>
@@ -2344,8 +2348,8 @@ section:last-child { border-bottom: none; }
     <span class="directive">defb</span> $47, $47
     <span class="directive">defb</span> $47, $47
     <span class="directive">defb</span> $47, $47</code></pre>
-      <p>Each shifts table is exactly 16 bytes (8 &times; 2), and all five frame tables are contiguous in memory immediately following the pixel data. This contiguous layout is what lets <code>DRAW_SPRITE</code> locate any frame/shift combination with a single multiply-by-16 and a table dereference &mdash; no division or pointer-of-pointers indirection required.</p>
-      <p><code>mr_soft_attr</code> holds the attribute bytes recorded when the sprite was exported (white paper, black ink, bright in this case). The demo applies a uniform colour scheme to the entire screen at startup and does not use these bytes at runtime &mdash; they are preserved in the export so that programs that do set per-character-cell colours can read them directly.</p>
+      <p>Each shifts table is exactly 16 bytes (8 &times; 2), and the five frame tables follow one another in memory. This contiguous layout is what lets <code>DRAW_SPRITE</code> locate any frame/shift combination with a single multiply-by-16 and a table dereference &mdash; no division or pointer-of-pointers indirection required.</p>
+      <p><code>mr_soft_attr</code> holds the attribute bytes recorded when the sprite was exported (white ink on black paper, bright, in this case). The demo applies a uniform colour scheme to the entire screen at startup and does not use these bytes at runtime &mdash; they are preserved in the export so that programs that do set per-character-cell colours can read them directly.</p>
 
       <h2 id="player-masks">Masks and the AND/OR Blit</h2>
       <p>A mask byte has a <strong>0</strong> bit wherever the sprite is opaque and a <strong>1</strong> bit wherever it is transparent. Before writing any sprite byte into screen memory the blitter applies:</p>
@@ -2435,7 +2439,7 @@ section:last-child { border-bottom: none; }
 <span class="comment">; Mask format: interleaved (mask byte, sprite byte per pixel column)</span>
 <span class="comment">;</span>
 <span class="comment">; The sprite bounces left &lt;-&gt; right across the middle of the screen.</span>
-<span class="comment">; Animation frames advance every 4 pixels of movement.</span>
+<span class="comment">; Animation frames advance every 8 pixels of movement.</span>
 <span class="comment">;</span>
 <span class="comment">; Screen Y is fixed at character row 8 (vertical middle band).</span>
 <span class="comment">; The sprite occupies screen char rows 8, 9, 10.</span>
@@ -2520,7 +2524,7 @@ section:last-child { border-bottom: none; }
 
         <span class="keyword">ld</span>      a, (sprite_frame)
         <span class="keyword">inc</span>     a
-        <span class="keyword">cp</span>      <span class="number">5</span>               <span class="comment">; mr_soft_frame_count</span>
+        <span class="keyword">cp</span>      mr_soft_frame_count               <span class="comment">; from the exported file</span>
         <span class="keyword">jr</span>      c, SAVE_FRAME
         <span class="keyword">xor</span>     a
 <span class="label">SAVE_FRAME</span>:
@@ -2904,9 +2908,9 @@ section:last-child { border-bottom: none; }
         <span class="directive">end</span>     START</code></pre>
 
       <h2 id="player-running">Assembling and Running</h2>
-      <p>Place <code>mr_soft_sprite.asm</code> and <code>mr_soft_demo.asm</code> in the same folder, then assemble and run as described in the <a href="/z80_book.html">Z80 Assembly Introduction</a>:</p>
+      <p>Place <code>mr_soft_sprite.asm</code> and <code>mr_soft_demo.asm</code> in the same folder, then assemble and run:</p>
       <pre><code>pasmo --tapbas mr_soft_demo.asm mr_soft_demo.tap &amp;&amp; fuse --tape mr_soft_demo.tap --auto-load</code></pre>
-      <p>The <code>--tapbas</code> flag wraps the assembled machine code in a BASIC loader so the <code>.tap</code> image auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and start the tape immediately on launch. You should see a white-paper screen with the sprite appearing near the right edge and bouncing back and forth, cycling through its walk animation. To use your own sprite, export it from the Player Sprite Editor, swap in the new <code>.asm</code> file, and follow the label-substitution steps described above; the bouncing loop itself adapts automatically.</p>
+      <p>The <code>--tapbas</code> flag wraps the assembled machine code in a BASIC loader so the <code>.tap</code> image auto-runs when loaded; <code>--auto-load</code> tells Fuse to insert and start the tape immediately on launch. You should see a white-paper screen with the sprite appearing near the right edge and bouncing back and forth, cycling through its walk animation. To use your own sprite, export it from the Player Sprite Editor, swap in the new <code>.asm</code> file, and follow the label-substitution steps described above; the number of frames is picked up from your file.</p>
     </section>
 
   </main>

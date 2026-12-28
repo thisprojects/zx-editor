@@ -109,13 +109,13 @@ export function CharsetToolbarContent({
         <div className="flex flex-col gap-1">
           <button
             onClick={onClearChar}
-            className="px-2 py-1 rounded bg-orange-700 text-white hover:bg-orange-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear Char
           </button>
           <button
             onClick={onClearAll}
-            className="px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear All
           </button>
@@ -123,30 +123,30 @@ export function CharsetToolbarContent({
       </div>
 
       {/* File */}
-      <div className="border border-gray-600 rounded p-2">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
+        <div className="toolbar-file-buttons">
           <button
             onClick={onLoad}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load JSON
           </button>
           <button
             onClick={onLoadChr}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load CHR
           </button>
           <button
             onClick={onSave}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Save JSON
           </button>
           <button
             onClick={onExportChr}
-            className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs"
+            className="px-2 py-1 rounded btn-primary text-xs"
           >
             Export CHR
           </button>

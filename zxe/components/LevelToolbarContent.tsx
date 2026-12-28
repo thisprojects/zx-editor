@@ -216,7 +216,7 @@ export function LevelToolbarContent({
           <div className="text-xs text-gray-400">Tile Library ({tileLibrary.length})</div>
           <button
             onClick={onLoadTile}
-            className="px-2 py-0.5 rounded bg-green-700 text-white hover:bg-green-600 text-xs flex items-center gap-1"
+            className="px-2 py-0.5 rounded btn-secondary text-xs flex items-center gap-1"
             title="Load tile from file"
           >
             <BsPlus size={12} /> Add
@@ -225,7 +225,7 @@ export function LevelToolbarContent({
         <div className="max-h-[200px] overflow-y-auto">
           {tileLibrary.length === 0 ? (
             <div className="text-xs text-gray-500 text-center py-2">
-              No tiles loaded.<br />Click "Add" to load tiles.
+              No tiles loaded.<br />Click &quot;Add&quot; to load tiles.
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-1">
@@ -250,7 +250,7 @@ export function LevelToolbarContent({
           <div className="text-xs text-gray-400">Screens ({screens.length})</div>
           <button
             onClick={onAddScreen}
-            className="px-2 py-0.5 rounded bg-blue-700 text-white hover:bg-blue-600 text-xs flex items-center gap-1"
+            className="px-2 py-0.5 rounded btn-secondary text-xs flex items-center gap-1"
             title="Add new screen"
           >
             <BsPlus size={12} /> Add
@@ -365,45 +365,44 @@ export function LevelToolbarContent({
       </div>
 
       {/* File operations */}
-      <div className="border border-gray-600 rounded p-2">
+      <div className="toolbar-file">
         <div className="text-xs text-gray-400 mb-1">File</div>
-        <div className="flex flex-col gap-1">
+        <div className="toolbar-file-buttons">
           <button
             onClick={onLoad}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Load Level
           </button>
           <button
             onClick={onSave}
-            className="px-2 py-1 rounded bg-green-700 text-white hover:bg-green-600 text-xs"
+            className="px-2 py-1 rounded btn-secondary text-xs"
           >
             Save Level
           </button>
           <button
             onClick={onExport}
-            className="px-2 py-1 rounded bg-yellow-600 text-white hover:bg-yellow-500 text-xs"
+            className="px-2 py-1 rounded btn-primary text-xs"
           >
             Export ASM
           </button>
-          <hr className="border-gray-600 my-1" />
           <button
             onClick={() => {
               if (confirm('Clear current screen?')) {
                 onClearScreen();
               }
             }}
-            className="px-2 py-1 rounded bg-orange-700 text-white hover:bg-orange-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear Screen
           </button>
           <button
             onClick={() => {
-              if (confirm('Clear all screens and remove all tiles?')) {
+              if (confirm('Clear all screens? The tiles stay in the library.')) {
                 onClearAll();
               }
             }}
-            className="px-2 py-1 rounded bg-red-700 text-white hover:bg-red-600 text-xs"
+            className="px-2 py-1 rounded btn-danger text-xs"
           >
             Clear All
           </button>

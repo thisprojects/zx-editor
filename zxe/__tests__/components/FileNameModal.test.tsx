@@ -154,7 +154,7 @@ describe('FileNameModal component', () => {
     it('should have overlay background', () => {
       render(<FileNameModal {...defaultProps} />);
       const overlay = screen.getByRole('heading').closest('.fixed');
-      expect(overlay).toHaveClass('bg-black', 'bg-opacity-50');
+      expect(overlay).toHaveClass('bg-black/60');
     });
 
     it('should have Cancel button with gray styling', () => {
