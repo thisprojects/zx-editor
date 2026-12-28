@@ -36,3 +36,9 @@ yarn-error.log*
 next-env.d.ts
 
 *.asm
+# the example programs are source, and are kept
+!examples/**/*.asm
+
+# playwright
+zxe/test-results/
+zxe/playwright-report/
