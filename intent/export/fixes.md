@@ -1,6 +1,6 @@
 # Intent: fix the exporters so their output can be used in a game
 
-Status: **built** (not yet committed). See "What was done" at the end; the tables below describe the
+Status: **built** and committed (`f060475`); the library naming change under "Since then" is not yet committed. See "What was done" at the end; the tables below describe the
 problems as they were found.
 
 ## Why
@@ -69,6 +69,14 @@ rows below the tile; and notes below about C#1 wrapped round to a much higher pi
 
 Checked by: `npm test` (with `__tests__/asm/`) and `npm run test:fuse`. Sound was checked by reading
 the chip's registers, not by ear.
+
+## Since then
+
+The library export's labels had no prefix, so a game could not reuse names such as `ay_write` or
+`period_table`. A library now keeps fixed names only for what a game calls (`music_init`, `music_tick`,
+`music_lend`, `music_sfx_mixer`, `music_return`, `music_ay_write`) and prefixes every other label and
+constant with the file name. `ay_write` is now `music_ay_write` in both kinds of export, so code written
+against an older export needs that name changed. One tune per program still applies.
 
 ## Follow-ups
 

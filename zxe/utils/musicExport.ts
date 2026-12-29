@@ -1,5 +1,6 @@
 import { MusicInstrument, MusicPattern, NoteName, NOTE_OFF } from '@/types';
 import { NOTE_NAMES, MIN_OCTAVE, MAX_OCTAVE, noteToPeriod } from '@/constants';
+import { prefixLabels } from './export';
 
 interface MusicExportParams {
   patterns: MusicPattern[];
@@ -31,6 +32,10 @@ function fitEnvelope(env: number[], loopStart: number): { steps: number[]; loop:
   const loop = Math.max(0, Math.min(ENVELOPE_LEN - 1, loopStart));
   return { steps, loop };
 }
+
+// What a game calls. These keep their names in a library export; every other
+// label and constant is prefixed with the file name.
+const LIBRARY_API = ['music_init', 'music_tick', 'music_lend', 'music_sfx_mixer', 'music_return', 'music_ay_write'];
 
 // The Z80 player, the same for every tune.
 const PLAYER = `; -----------------------------------------------------------------------------
@@ -71,20 +76,20 @@ _mt_clear_ff:
         djnz    _mt_clear_ff
         ld      e,0
         ld      a,8
-        call    ay_write
+        call    music_ay_write
         inc     a
-        call    ay_write
+        call    music_ay_write
         inc     a
-        call    ay_write
+        call    music_ay_write
         ld      e,$FF               ; everything off
         ld      a,7
-        call    ay_write
+        call    music_ay_write
         ret
 
 ; -----------------------------------------------------------------------------
-; ay_write - A = register, E = value. Modifies: nothing
+; music_ay_write - A = register, E = value. Modifies: nothing
 ; -----------------------------------------------------------------------------
-ay_write:
+music_ay_write:
         push    bc
         ld      bc,AY_SEL
         out     (c),a
@@ -119,7 +124,7 @@ _mt_counted:
 ; -----------------------------------------------------------------------------
 ; Lending a channel to a sound effect. A = channel (0=A, 1=B, 2=C).
 ; While a channel is lent, the player leaves its tone, volume and mixer bits
-; alone, so the game can write them with ay_write. The tune keeps time, and
+; alone, so the game can write them with music_ay_write. The tune keeps time, and
 ; music_return picks it up again. Modifies: AF, BC, DE, HL
 ;
 ;   music_lend      - borrow channel A (starts with tone on)
@@ -152,7 +157,7 @@ music_return:
         ld      a,c
         add     a,8
         ld      e,b
-        call    ay_write            ; silent until the next tick
+        call    music_ay_write            ; silent until the next tick
         call    _mt_write_period
         jp      _mt_mixer
 
@@ -285,10 +290,10 @@ _mt_write_period:
         ld      d,(hl)
         ld      a,c
         add     a,a                 ; fine register = channel*2
-        call    ay_write
+        call    music_ay_write
         inc     a                   ; coarse register
         ld      e,d
-        jp      ay_write
+        jp      music_ay_write
 
 ; BC = channel. Returns A = its instrument's noise period, or NO_NOISE.
 ; Modifies AF, DE, HL.
@@ -370,7 +375,7 @@ _mt_mix_done:
         ld      a,(noise_period)
         ld      e,a
         ld      a,6
-        call    ay_write
+        call    music_ay_write
 _mt_mix_write:
         ld      a,(mix_bits)
         cpl                         ; the chip uses 0 = on
@@ -378,7 +383,7 @@ _mt_mix_write:
         or      $C0
         ld      e,a
         ld      a,7
-        jp      ay_write
+        jp      music_ay_write
 
 ; BC = channel. Works out this frame's volume, steps the envelope, and writes
 ; the volume unless the channel is lent. Modifies AF, DE, HL.
@@ -445,7 +450,7 @@ _mt_vol_write:
         ret     nz
         ld      a,c
         add     a,8
-        jp      ay_write
+        jp      music_ay_write
 `;
 
 // Builds a pasmo-assemblable .asm: an AY tone-period table, per-instrument
@@ -466,6 +471,10 @@ export function buildMusicASM({ patterns, instruments, orderList, ticksPerRow, f
   if (library) {
     lines.push(`; Library export: add  INCLUDE "${fileName}_lib.asm"  to your program, after`);
     lines.push('; your own code. Call music_init once, then music_tick every frame.');
+    lines.push(';');
+    lines.push(`; Your program can call: ${LIBRARY_API.slice(0, 3).join(', ')},`);
+    lines.push(`; ${LIBRARY_API.slice(3).join(', ')}.`);
+    lines.push('; Every other label and constant here starts with the file name.');
   } else {
     lines.push(`; Assemble: pasmo --tapbas ${fileName}.asm ${fileName}.tap`);
     lines.push(`; Run:      fuse --machine 128 ${fileName}.tap   (a 48K has no AY chip)`);
@@ -590,7 +599,8 @@ export function buildMusicASM({ patterns, instruments, orderList, ticksPerRow, f
     lines.push('');
   }
 
-  return lines.join('\n');
+  const content = lines.join('\n');
+  return library ? prefixLabels(content.split('\n'), fileName, LIBRARY_API).join('\n') : content;
 }
 
 export function exportMusicASM(params: MusicExportParams): boolean {

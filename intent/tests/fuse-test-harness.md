@@ -1,6 +1,6 @@
 # Intent: Fuse test harness for the generated assembly
 
-Status: **built** (not yet committed), in `zxe/tests/fuse/` with `npm run test:fuse`. It differs from
+Status: **built** and committed (`f060475`), in `zxe/tests/fuse/` with `npm run test:fuse`. It differs from
 the design below: it is written in TypeScript under Jest, so it calls the editors' own hooks, and it
 reads results the way Space Miner does (bytes shown as pixels, with a checksum) instead of decoding
 colours. It also covers the `.scr` and `.chr` files. The rest of this document is the original plan.

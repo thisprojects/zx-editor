@@ -129,13 +129,13 @@ test('a channel lent to a sound effect is left alone, then given back', async ()
         call music_lend
         ld a,4
         ld e,77
-        call ay_write
+        call music_ay_write
         ld a,5
         ld e,0
-        call ay_write
+        call music_ay_write
         ld a,10
         ld e,15
-        call ay_write` : '');
+        call music_ay_write` : '');
   const back = (tick: number) => effect(tick) + (tick === 8 ? '\n        ld a,2\n        call music_return' : '');
   const [during, returned] = await play(
     { patterns: [p], instruments: [lead], orderList: [0], ticksPerRow: 6 },

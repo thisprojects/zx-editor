@@ -123,12 +123,17 @@ my_loop:
   <code>music_tick</code> changes <code>AF</code>, <code>BC</code>, <code>DE</code>, <code>HL</code> and
   <code>IX</code>. It does not touch the screen or system variables.
 </p>
+<p>
+  The names starting <code>music_</code> that your program calls stay the same in every library. All its other
+  labels and constants start with the file name (<code>music_period_table</code>, <code>music_AY_SEL</code>
+  for <code>music_lib.asm</code>), so they do not clash with yours.
+</p>
 </section>
 
 <section>
 <h2>Sound effects while the tune plays</h2>
 <p>
-  Borrow a channel, write its registers with <code>ay_write</code> (A = register, E = value), then give
+  Borrow a channel, write its registers with <code>music_ay_write</code> (A = register, E = value), then give
   it back. The tune keeps time and picks the channel up again.
 </p>
 <pre><code>        ld      a,2             ; channel C
@@ -138,10 +143,10 @@ my_loop:
         call    music_sfx_mixer
         ld      a,6             ; noise pitch
         ld      e,20
-        call    ay_write
+        call    music_ay_write
         ld      a,10            ; channel C volume
         ld      e,15
-        call    ay_write
+        call    music_ay_write
         ; ... some frames later ...
         ld      a,2
         call    music_return

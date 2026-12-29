@@ -71,6 +71,14 @@ withPasmo('every export assembles', () => {
     assemble({ 'a.asm': (await exportMusic('tune', tune(), false)).text }, []);
   });
 
+  it('a game can reuse the inner names of the music library', async () => {
+    const own = ['ay_write', 'AY_SEL', 'AY_DATA', 'period_table', 'order_table', 'cur_row', 'NOTE_OFF', '_mt_count'];
+    assemble({
+      'game.asm': own.map((name) => `${name}:\n        ret\n`).join(''),
+      'tune.asm': (await exportMusic('tune', tune(), true)).text,
+    });
+  });
+
   it('a game can include several at once', async () => {
     const files = {
       'ship.asm': (await udg('ship', true)).text,

@@ -1,24 +1,29 @@
 import { Attribute, DrawBounds, TileSize, TileData, ScreenData } from '@/types';
 import { CHAR_SIZE, MAX_UDG_CHARS, UDG_LIMIT, SCREEN_DISPLAY_SIZE, SCREEN_TOTAL_SIZE, TILE_SIZES } from '@/constants';
 
-// Turns a full export into a "data only" one: drops the helper routines and
-// usage notes, and prefixes every label and constant with the file name, so
-// that several exports can be assembled into one program.
-export function toDataOnly(lines: string[], fileName: string): string[] {
-  const helpers = lines.indexOf('; Helper Routines');
-  const data = helpers < 0 ? lines : lines.slice(0, helpers - 1);
+// Prefixes every label and constant defined in `lines` with the file name, apart
+// from those in `keep`, so that an export can sit beside other code.
+export function prefixLabels(lines: string[], fileName: string, keep: string[] = []): string[] {
   const name = fileName.replace(/[^A-Za-z0-9_]/g, '_');
   const prefix = /^[0-9]/.test(name) ? `_${name}` : name;
-  const defined = data
+  const defined = lines
     .map((line) => line.match(/^([A-Za-z_]\w*)(?::|\s+equ\s)/)?.[1])
-    .filter((label): label is string => !!label);
-  if (!defined.length) return data;
+    .filter((label): label is string => !!label && !keep.includes(label));
+  if (!defined.length) return lines;
   const pattern = new RegExp(`\\b(${defined.join('|')})\\b`, 'g');
-  return data.map((line) => {
+  return lines.map((line) => {
     const comment = line.indexOf(';');
     const code = comment < 0 ? line : line.slice(0, comment);
     return code.replace(pattern, `${prefix}_$1`) + (comment < 0 ? '' : line.slice(comment));
   });
+}
+
+// Turns a full export into a "data only" one: drops the helper routines and
+// usage notes, and prefixes what is left, so that several exports can be
+// assembled into one program.
+export function toDataOnly(lines: string[], fileName: string): string[] {
+  const helpers = lines.indexOf('; Helper Routines');
+  return prefixLabels(helpers < 0 ? lines : lines.slice(0, helpers - 1), fileName);
 }
 
 interface SCRParams {
