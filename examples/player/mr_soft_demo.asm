@@ -5,7 +5,9 @@
 ;
 ; Sprite: 16x24 pixels (2x3 chars), 5 animation frames
 ; Pre-shifted data: 8 pixel shifts (0-7)
-; Mask format: interleaved (mask byte, sprite byte per pixel column)
+; Mask format: interleaved. Each row of the sprite is 3 pairs of
+;   (mask byte, sprite byte), left to right: 2 characters wide,
+;   plus 1 that the shifted copies spill into.
 ;
 ; The sprite bounces left <-> right across the middle of the screen.
 ; Animation frames advance every 8 pixels of movement.
@@ -263,200 +265,58 @@ DRAW_SPRITE:
         add     hl, de
         add     hl, de          ; HL += shift * 2
 
-        ; Dereference to get sprite data pointer -> IX
+        ; Dereference to get sprite data pointer -> DE
         ld      e, (hl)
         inc     hl
-        ld      d, (hl)
-        push    de
-        pop     ix              ; IX = pointer to sprite data block
+        ld      d, (hl)         ; DE = pointer to sprite data block
 
-        ; -------------------------------------------------
-        ; Dispatch to shift0 or shiftN blitter
-        ; -------------------------------------------------
-        ld      a, (draw_shift)
-        or      a
-        jr      z,  DRAW_S0
-
-        ; --- ShiftN blitter (shift 1-7) ---
-        ; Data layout: col0 section (24 quads = 96 bytes), col1 section (24 quads)
-        ; Each quad: [mask_colA, spr_colA, mask_colB, spr_colB]
-        ; col0 section writes screen cols: draw_col, draw_col+1
-        ; col1 section writes screen cols: draw_col+1, draw_col+2
-
+        ; Screen address of the top row: character row 8, draw_col
         ld      a, (draw_col)
-        ld      c, a            ; C = first screen col
+        ld      l, a
+        ld      h, $48
 
-        ; Draw col0 section — IX advances 96 bytes naturally, landing at col1 section
-        call    BLIT_QUAD_SECTION
+        ld      b, 24           ; rows
+DRAW_ROW:
+        call    PLOT_BYTE       ; left character
+        inc     l
+        call    PLOT_BYTE       ; middle
+        inc     l
+        call    PLOT_BYTE       ; the spill (empty when shift = 0)
+        dec     l
+        dec     l               ; back to draw_col
 
-        ; Draw col1 section (starts one char col to the right)
-        inc     c
-        call    BLIT_QUAD_SECTION
+        ; Down one pixel line
+        inc     h
+        ld      a, h
+        and     7
+        jr      nz, NEXT_ROW    ; still in the same character row
+        ld      a, l
+        add     a, 32           ; next character row
+        ld      l, a
+        jr      c, NEXT_ROW     ; crossed into the next third
+        ld      a, h
+        sub     8
+        ld      h, a
+NEXT_ROW:
+        djnz    DRAW_ROW
         ret
 
-DRAW_S0:
-        ; --- Shift0 blitter ---
-        ; Data layout: col0 section (24 pairs = 48 bytes), col1 section (24 pairs)
-        ; Each pair: [mask, sprite]
-
-        ld      a, (draw_col)
+; -------------------------------------------------------
+; PLOT_BYTE  -  put one mask/sprite pair on the screen
+;
+; Entry: DE = sprite data pointer (mask, then sprite)
+;        HL = screen address
+; DE advances by 2. Trashes: A, C
+; -------------------------------------------------------
+PLOT_BYTE:
+        ld      a, (de)         ; mask
+        and     (hl)            ; cut a hole in the background
         ld      c, a
-
-        ; Draw col0 section — IX advances 48 bytes naturally, landing at col1 section
-        call    BLIT_PAIR_SECTION
-
-        ; Draw col1 section (one char col to the right)
-        inc     c
-        call    BLIT_PAIR_SECTION
-        ret
-
-; -------------------------------------------------------
-; BLIT_PAIR_SECTION
-; Blits 24 scan lines (3 char rows x 8) of mask/sprite pairs
-; from IX into a single screen character column C.
-;
-; Entry: IX = sprite data pointer (pairs: mask, sprite)
-;        C  = screen char column to write
-; IX advances by 48 bytes (24 pairs).
-; Trashes: A, B, D, E, H, L
-; -------------------------------------------------------
-BLIT_PAIR_SECTION:
-        ; -- Char row 8: base $4800+col, scan lines 0-7 --
-        ld      d, $48          ; high byte of screen addr (scan 0)
-        ld      b, 8
-BPS_R8:
-        ld      h, d
-        ld      l, c
-        ld      a, (ix+0)       ; mask
-        and     (hl)
-        or      (ix+1)          ; sprite
+        inc     de
+        ld      a, (de)         ; sprite
+        or      c               ; fill it
         ld      (hl), a
-        inc     d               ; +$100 to next scan line
-        inc     ix
-        inc     ix
-        djnz    BPS_R8
-
-        ; -- Char row 9: base $4820+col --
-        ld      d, $48
-        ld      a, $20
-        add     a, c
-        ld      e, a            ; E = $20 + col (low byte offset)
-        ld      b, 8
-BPS_R9:
-        ld      h, d
-        ld      l, e
-        ld      a, (ix+0)
-        and     (hl)
-        or      (ix+1)
-        ld      (hl), a
-        inc     d
-        inc     ix
-        inc     ix
-        djnz    BPS_R9
-
-        ; -- Char row 10: base $4840+col --
-        ld      d, $48
-        ld      a, $40
-        add     a, c
-        ld      e, a
-        ld      b, 8
-BPS_R10:
-        ld      h, d
-        ld      l, e
-        ld      a, (ix+0)
-        and     (hl)
-        or      (ix+1)
-        ld      (hl), a
-        inc     d
-        inc     ix
-        inc     ix
-        djnz    BPS_R10
-
-        ret
-
-; -------------------------------------------------------
-; BLIT_QUAD_SECTION
-; Blits 24 scan lines (3 char rows x 8) of mask/sprite quads
-; from IX into TWO consecutive screen char columns C and C+1.
-;
-; Entry: IX = sprite data pointer (quads: m0,s0,m1,s1)
-;        C  = first screen char column to write
-; IX advances by 96 bytes (24 quads).
-; Trashes: A, B, D, E, H, L
-; -------------------------------------------------------
-BLIT_QUAD_SECTION:
-        ; -- Char row 8 --
-        ld      d, $48
-        ld      b, 8
-BQS_R8:
-        ld      h, d
-        ld      l, c
-        ld      a, (ix+0)       ; mask for col
-        and     (hl)
-        or      (ix+1)          ; sprite for col
-        ld      (hl), a
-        inc     l               ; next char col
-        ld      a, (ix+2)       ; mask for col+1
-        and     (hl)
-        or      (ix+3)          ; sprite for col+1
-        ld      (hl), a
-        inc     d               ; +$100 next scan line
-        inc     ix
-        inc     ix
-        inc     ix
-        inc     ix
-        djnz    BQS_R8
-
-        ; -- Char row 9 --
-        ld      d, $48
-        ld      a, $20
-        add     a, c
-        ld      e, a
-        ld      b, 8
-BQS_R9:
-        ld      h, d
-        ld      l, e
-        ld      a, (ix+0)
-        and     (hl)
-        or      (ix+1)
-        ld      (hl), a
-        inc     l
-        ld      a, (ix+2)
-        and     (hl)
-        or      (ix+3)
-        ld      (hl), a
-        inc     d
-        inc     ix
-        inc     ix
-        inc     ix
-        inc     ix
-        djnz    BQS_R9
-
-        ; -- Char row 10 --
-        ld      d, $48
-        ld      a, $40
-        add     a, c
-        ld      e, a
-        ld      b, 8
-BQS_R10:
-        ld      h, d
-        ld      l, e
-        ld      a, (ix+0)
-        and     (hl)
-        or      (ix+1)
-        ld      (hl), a
-        inc     l
-        ld      a, (ix+2)
-        and     (hl)
-        or      (ix+3)
-        ld      (hl), a
-        inc     d
-        inc     ix
-        inc     ix
-        inc     ix
-        inc     ix
-        djnz    BQS_R10
-
+        inc     de
         ret
 
 ; -------------------------------------------------------

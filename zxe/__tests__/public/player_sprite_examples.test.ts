@@ -131,9 +131,9 @@ describe('player_sprite_examples.html', () => {
       expect(html).toMatch(/<span class="label">ERASE_SPRITE<\/span>/);
     });
 
-    it('includes the two blitter routines', () => {
-      expect(html).toMatch(/<span class="label">BLIT_PAIR_SECTION<\/span>/);
-      expect(html).toMatch(/<span class="label">BLIT_QUAD_SECTION<\/span>/);
+    it('includes the draw loop and the routine that plots a mask and sprite pair', () => {
+      expect(html).toMatch(/<span class="label">DRAW_ROW<\/span>/);
+      expect(html).toMatch(/<span class="label">PLOT_BYTE<\/span>/);
     });
 
     it('includes the include directive referencing the sprite data file', () => {

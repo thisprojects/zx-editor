@@ -646,7 +646,7 @@ export function PlayerSpriteToolbarContent({
           <InfoTooltip
             id="player-export-mask"
             title="Include Mask"
-            description="Generates a mask for transparency. The mask defines which pixels are transparent (0) or opaque (1). Required for sprites that overlay backgrounds without erasing them."
+            description="Generates a mask. A 0 bit clears the background: under the sprite and a one pixel outline round it. A 1 bit lets it show through. AND the mask with the screen, then OR the sprite."
           />
         </div>
 
@@ -668,7 +668,7 @@ export function PlayerSpriteToolbarContent({
               <InfoTooltip
                 id="player-export-interleaved"
                 title="Interleaved"
-                description="Alternates sprite byte, mask byte for each row. Faster to draw as data is sequential in memory. Recommended for most sprite routines."
+                description="Each pixel row is mask byte, sprite byte pairs from left to right. Faster to draw as data is sequential in memory. Recommended for most sprite routines."
               />
             </div>
             <div className="flex items-center gap-1">
@@ -687,7 +687,7 @@ export function PlayerSpriteToolbarContent({
               <InfoTooltip
                 id="player-export-separate"
                 title="Separate"
-                description="All sprite bytes first, then all mask bytes. Useful for routines that process sprite and mask data independently."
+                description="All the sprite rows first, then all the mask rows. Useful for routines that process sprite and mask data independently."
               />
             </div>
           </div>
@@ -708,7 +708,7 @@ export function PlayerSpriteToolbarContent({
           <InfoTooltip
             id="player-export-preshifts"
             title="Pre-shifts"
-            description="Generates 8 versions of the sprite, each shifted 0-7 pixels right. Enables smooth pixel-level horizontal movement without runtime shifting. Uses 8x more memory but much faster."
+            description="Generates 8 versions of the sprite, each shifted 0-7 pixels right. Enables smooth pixel-level horizontal movement without runtime shifting. Each version is one byte wider than the sprite, so a 16x16 frame takes 12x the memory, but drawing is much faster."
           />
         </div>
 

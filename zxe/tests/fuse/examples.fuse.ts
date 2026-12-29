@@ -187,7 +187,7 @@ test('mr_soft_demo walks and animates the sprite, bouncing off both sides', asyn
     files: { 'mr_soft_sprite.asm': data, 'demo.asm': demo + COUNT_FRAMES }, includes: ['demo.asm'], timeout: 90000,
   });
 
-  // Each frame unshifted: 24 lines of (mask, pixels) for the left column, then the right.
+  // Each frame unshifted: 24 lines of three (mask, pixels) pairs, the third one empty.
   const frames = [0, 1, 2, 3, 4].map((frame) => {
     const from = data.indexOf(`\nmr_soft_frame${frame}_shift0:`);
     return hexBytes(data.slice(from, data.indexOf(`\nmr_soft_frame${frame}_shift1:`)));
@@ -203,7 +203,7 @@ test('mr_soft_demo walks and animates the sprite, bouncing off both sides', asyn
     }
     const expected = blankScreen();
     for (let y = 0; y < 24; y++) {
-      const row = (frames[frame][y * 2 + 1] << 8) | frames[frame][48 + y * 2 + 1];
+      const row = (frames[frame][y * 6 + 1] << 8) | frames[frame][y * 6 + 3];
       const shifted = row << (8 - (x % 8)); // 24 bits, across three columns
       for (let column = 0; column < 3 && (x >> 3) + column < 32; column++) {
         const offset = 2048 + (y % 8) * 256 + Math.floor(y / 8) * 32 + (x >> 3) + column;

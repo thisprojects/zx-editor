@@ -466,7 +466,7 @@ describe('useSoftwareSpriteProject', () => {
         result.current.exportASM();
       });
 
-      expect(lastBlobContent).toContain('; Mask: Interleaved (sprite-mask pairs)');
+      expect(lastBlobContent).toContain('; Mask: Interleaved (mask, sprite pairs)');
     });
 
     // Lines 157-190: pre-shifts + separate-blocks interleaving (sprite-only block + separate mask block)

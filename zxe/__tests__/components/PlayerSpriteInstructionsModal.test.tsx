@@ -59,6 +59,13 @@ describe('PlayerSpriteInstructionsModal', () => {
       expect(screen.getByText(/onion skinning/i)).toBeInTheDocument();
     });
 
+    it('explains the mask outline and how the data is laid out', () => {
+      render(<PlayerSpriteInstructionsModal isOpen={true} onClose={onClose} />);
+      expect(screen.getByText(/one pixel outline/)).toBeInTheDocument();
+      expect(screen.getByText(/one byte wider than the sprite/)).toBeInTheDocument();
+      expect(screen.getByText('a pixel row at a time')).toBeInTheDocument();
+    });
+
     it('links to the Player Sprite ASM example page', () => {
       render(<PlayerSpriteInstructionsModal isOpen={true} onClose={onClose} />);
       const link = screen.getByRole('link', { name: /Player Sprite ASM example/i });

@@ -34,7 +34,8 @@ test('player sprite editor', async ({ page }) => {
   await clickPixel(await mainCanvas(page), 0, 0, 16);
   const file = await download(page, 'Export ASM');
   expect(file.text).toContain('player_frame0_shift0:');
-  expect(file.text).toContain('defb $7f, $80');
+  // a row of three mask and sprite pairs; the mask cuts out the pixel and the one beside it
+  expect(file.text).toContain('defb $3f, $80, $ff, $00, $ff, $00');
   assembles(file.text);
 });
 

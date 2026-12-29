@@ -78,15 +78,20 @@ export function PlayerSpriteInstructionsModal({ isOpen, onClose }: PlayerSpriteI
           <section>
             <h3 className="text-base font-semibold text-white mb-2">Masks &amp; Pre-shifting</h3>
             <p>
-              <strong className="text-white">Masks</strong> define which pixels are transparent — your
-              draw routine ANDs the mask against the screen before ORing in the sprite, so the background
-              shows through the unset pixels rather than being overwritten with black.
+              <strong className="text-white">Masks</strong> define which pixels are transparent. The mask
+              cuts out your sprite and a one pixel outline round it, so it stands out from a busy
+              background: your draw routine ANDs the mask with the screen, then ORs in the sprite. The
+              outline stops at the edge of the sprite, so leave a one pixel margin if you want it all
+              the way round.
             </p>
             <p className="mt-2">
               <strong className="text-white">Pre-shifting</strong> generates 8 horizontal variants of each
               frame (shifted 0–7 pixels right). Selecting the correct variant based on the sprite&apos;s
               X position modulo 8 gives smooth sub-character horizontal movement without shifting bytes at
-              runtime.
+              runtime. Every variant is one byte wider than the sprite, so one routine draws them all.
+            </p>
+            <p className="mt-2">
+              The data is written <strong className="text-white">a pixel row at a time</strong>, left to right.
             </p>
           </section>
 

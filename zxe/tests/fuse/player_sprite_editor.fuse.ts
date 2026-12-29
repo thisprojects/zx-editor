@@ -32,15 +32,17 @@ describe.each(SPRITE_SIZES)('%ix%i', (width, height) => {
         const label = `hero_frame${f}` + (includePreShifts ? `_shift${shift}` : '');
         // the sprite moved right by `shift` pixels, in a 32 pixel wide box
         const picture = frame.pixels.map((row) => Array.from({ length: 32 }, (_, x) => row[x - shift] ?? false));
-        const used = columns + (shift ? 1 : 0);
+        const rowWidth = columns + (includePreShifts ? 1 : 0);
+        // the mask cuts out the sprite and a one pixel outline, but nothing outside the sprite's own box
+        const near = (x: number, y: number) => x >= shift && x < shift + width
+          && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => picture[y + dy]?.[x + dx]));
+        const cut = picture.map((row, y) => row.map((_, x) => near(x, y)));
         const layer = (mask: boolean) => Array.from({ length: height * 4 }, (_, i) => {
           const column = i % 4;
-          const byte = rowByte(picture[Math.floor(i / 4)], column * 8);
+          const byte = rowByte((mask ? cut : picture)[Math.floor(i / 4)], column * 8);
           if (!mask) return byte;
-          return column < used ? 255 - byte : 255;
+          return column < rowWidth ? 255 - byte : 255;
         });
-        const perByte = interleaved ? 2 : 1;
-        const stride = perByte * (shift ? 2 : 1);
         const add = (source: string, op: number, fill: number, expected: number[]) => {
           cases.push({
             code: `
@@ -49,14 +51,12 @@ describe.each(SPRITE_SIZES)('%ix%i', (width, height) => {
         ld bc,${height * 4 - 1}
         ld (hl),${fill}
         ldir
-        ld a,${columns}
+        ld a,${rowWidth}
         ld (blit_cols),a
         ld a,${height}
         ld (blit_rows),a
-        ld a,${stride}
-        ld (blit_stride),a
-        ld a,${shift ? perByte : 0}
-        ld (blit_pair),a
+        ld a,${interleaved ? 2 : 1}
+        ld (blit_step),a
         ld a,${op}
         ld (blit_op),a
         ld ix,${source}

@@ -1,6 +1,6 @@
 # Intent: fix the exporters so their output can be used in a game
 
-Status: **built** and committed (`f060475`); the library naming change under "Since then" is not yet committed. See "What was done" at the end; the tables below describe the
+Status: **built** and committed (`f060475`, with the change under "Since then" in `c972498`). See "What was done" at the end; the tables below describe the
 problems as they were found.
 
 ## Why
@@ -78,7 +78,13 @@ The library export's labels had no prefix, so a game could not reuse names such 
 constant with the file name. `ay_write` is now `music_ay_write` in both kinds of export, so code written
 against an older export needs that name changed. One tune per program still applies.
 
+The Player Sprite export (not yet committed) changed in two ways. It wrote a column at a time, so a shifted copy
+stored and drew the byte between two columns twice; it now writes a pixel row at a time, one byte wider than the
+sprite when pre-shifted (16x16: 768 bytes a frame, was 960). Its mask was only the inverse of the picture, so
+masking did the same as `OR`; it now cuts a one pixel outline too. The data is built by `utils/spriteExport.ts`.
+Code written against the old layout needs a new draw routine, as `examples/player/mr_soft_demo.asm` got.
+
 ## Follow-ups
 
 - The preview can use the AY hardware envelope (`useToneEnvelope`); the Z80 player does not.
-- The guide may need a sprite export with 4 shifts instead of 8. Decide after its memory-map experiment.
+- The guide may want a sprite export with 4 shifts instead of 8 (its memory map, phase 0.3, uses 4 for enemies).
